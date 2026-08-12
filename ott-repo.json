@@ -1,0 +1,21 @@
+{
+  "protocol": "ott-repo",
+  "version": "1.0",
+  "type": "repository",
+  "repo_id": "io.github.whynusn.ott-source-hub",
+  "name": "OTT Source Hub",
+  "description": "通用 OTT 多源仓库，适配 L0/L1/L1.5/L2/L3 全层级协议。每个源独立目录，按需扩展。",
+  "maintainer": {
+    "name": "Whynu",
+    "homepage": "https://github.com/whynusn"
+  },
+  "license": "CC-BY-SA-4.0",
+  "updated_at": "2026-08-12T16:27:01+08:00",
+  "mirrors": [
+    {
+      "url": "https://raw.githubusercontent.com/whynusn/ott-source-hub/main/ott-repo.json",
+      "priority": 1
+    }
+  ],
+  "sources": []
+}
