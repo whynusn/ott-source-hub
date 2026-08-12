@@ -37,6 +37,7 @@ ott-source-hub/
 ├── adapters/                  ← 适配器包目录（按源分包）
 │   ├── README.md              ← 如何添加新适配器
 │   └── <source-id>/           ← 每个源独立目录（小写短横线命名）
+│       ├── adapter.json       ← 适配器清单（元数据 + 权限 + rights + 签名；L3 源必选）
 │       ├── README.md          ← 来源说明、抓取许可、权限声明
 │       ├── code/script.py     ← L3 脚本（zenquotes）
 │       └── fixtures/          ← mock 响应 + 期望输出
@@ -44,6 +45,10 @@ ott-source-hub/
 │   └── adding-a-source.md     ← 贡献指南：如何添加新源
 └── README.md                  ← 本文件
 ```
+
+> 说明：`adapter.json` 是 `adding-a-source.md` 规定的适配器包清单（L3 源必选）。
+> 当前 zenquotes 以 manifest `sources[]` 内联引用脚本 URL 的方式分发，尚未生成
+> 适配器包 `adapter.json`——新增 L3 源时按贡献指南补全。
 
 ## 设计原则
 
