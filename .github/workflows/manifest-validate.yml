@@ -1,0 +1,50 @@
+name: Manifest Validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install validation deps
+        run: pip install jsonschema
+
+      - name: Validate ott-repo.json against OTT Repo schema
+        run: |
+          python - <<'PY'
+          import json
+          import urllib.request
+
+          import jsonschema
+
+          # 权威 schema 来自 open-typing-texts 协议仓（固定版本 tag 或 main）
+          schema_url = "https://raw.githubusercontent.com/whynusn/open-typing-texts/main/schemas/ott-repo.schema.json"
+          rule_v2_url = "https://raw.githubusercontent.com/whynusn/open-typing-texts/main/schemas/ott-rule-v2.schema.json"
+
+          manifest = json.load(open("ott-repo.json"))
+          repo_schema = json.load(urllib.request.urlopen(schema_url))
+          rule_v2 = json.load(urllib.request.urlopen(rule_v2_url))
+
+          # 1. 整体 manifest 过 ott-repo.schema.json
+          jsonschema.validate(manifest, repo_schema)
+
+          # 2. 每个 ott-rule 的 rule 字段过 ott-rule-v2.schema.json
+          for src in manifest.get("sources", []):
+              if src.get("type") == "ott-rule":
+                  jsonschema.validate(src["rule"], rule_v2)
+
+          # 3. 仓库非空壳：至少一个源
+          if not manifest.get("sources"):
+              raise SystemExit("ott-source-hub 不允许空 sources[] — 请至少提供一个源")
+
+          print(f"manifest OK: {len(manifest['sources'])} sources, version={manifest.get('version')}")
+          PY
