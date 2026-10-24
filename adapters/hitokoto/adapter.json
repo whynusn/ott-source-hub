@@ -1,0 +1,12 @@
+{
+  "id": "hitokoto",
+  "type": "rule",
+  "label": "一言（中文句子）",
+  "rule": "code/rule.json",
+  "tags": [
+    "quote",
+    "chinese",
+    "dynamic"
+  ],
+  "default_enabled": true
+}

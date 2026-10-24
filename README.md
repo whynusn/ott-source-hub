@@ -33,29 +33,28 @@
 
 ```
 ott-source-hub/
-├── ott-repo.json              ← 主 manifest（所有内联源 + 脚本引用 + 签名）
-├── adapters/                  ← 适配器包目录（按源分包）
-│   ├── README.md              ← 如何添加新适配器
+├── hub.config.json            ← 仓库级元数据（名称/维护者/镜像/签名公钥/源顺序）
+├── ott-repo.json              ← 主 manifest（构建产物：由 tools/hub.py 生成，勿手改）
+├── tools/
+│   └── hub.py                 ← 仓库工具（build/validate/verify/fixtures/sign/new-source，零依赖）
+├── adapters/                  ← 适配器包目录（唯一事实来源，按源分包）
+│   ├── README.md              ← 包结构规范
 │   └── <source-id>/           ← 每个源独立目录（小写短横线命名）
-│       ├── adapter.json       ← 适配器清单（元数据 + 权限 + rights + 签名；L3 源必选）
+│       ├── adapter.json       ← 包清单（元数据 + 权限 + rights）
 │       ├── README.md          ← 来源说明、抓取许可、权限声明
-│       ├── code/script.py     ← L3 脚本（zenquotes）
+│       ├── code/              ← rule.json（规则源）或 script.py（脚本源）
 │       └── fixtures/          ← mock 响应 + 期望输出
 ├── docs/
 │   └── adding-a-source.md     ← 贡献指南：如何添加新源
 └── README.md                  ← 本文件
 ```
 
-> 说明：`adapter.json` 是 `adding-a-source.md` 规定的适配器包清单（L3 源必选）。
-> 当前 zenquotes 以 manifest `sources[]` 内联引用脚本 URL 的方式分发，尚未生成
-> 适配器包 `adapter.json`——新增 L3 源时按贡献指南补全。
-
 ## 设计原则
 
 1. **一个源 = 一个目录** — 每个 `<source-id>/` 自包含，增删不影响其他源
 2. **协议无关的命名** — 目录名用源的标识（如 `jisubei`、`hitokoto`），不带协议层级后缀
-3. **L1.5 内联，L3 分包** — ott-rule 直接写在 manifest `sources[]` 里；ott-script 走适配器包（需要签名校验 + 文件校验和）
-4. **manifest 是单一事实来源** — `ott-repo.json` 聚合所有源，typetype 只读这一个文件
+3. **adapter 包是唯一事实来源** — 源的定义只写在 `adapters/<source-id>/` 里；任何层级的源都以包形式存在，不再内联进 manifest
+4. **manifest 是构建产物** — `ott-repo.json` 由 `tools/hub.py build` 从各包聚合生成（checksum、`updated_at`、统一装配自动完成），CI 校验产物与包一致；客户端仍然只读这一个文件
 5. **fixtures 随源** — mock 数据和期望输出放在源目录下，验证与源一起版本化
 
 ## 订阅方式
@@ -79,12 +78,22 @@ typetype 全新安装会默认预置本仓库订阅（开箱即用）。
 
 ## CI 与验证
 
-`.github/workflows/manifest-validate.yml` 在 PR/推送时自动：
+`.github/workflows/ci.yml` 在 PR/推送时自动运行两个 job：
 
-1. 拉取 open-typing-texts 权威 schema（`ott-repo.schema.json` + `ott-rule-v2.schema.json`）
-2. 校验 `ott-repo.json` 整体通过 Repo schema
-3. 逐个 `ott-rule` 的 rule 字段通过 v2 schema
-4. 断言 `sources[]` 非空（防空壳退化）
+**hub-checks**（零依赖、离线）：
+
+1. `tools/hub.py validate` — 每个 adapter 包结构完整
+2. `tools/hub.py build --check` — `ott-repo.json` 与各包严格一致（防手改产物/包漂移）
+3. `tools/hub.py verify` — manifest Ed25519 签名自洽 + 脚本 checksum 核对
+4. `tools/hub.py fixtures` — 脚本源 mock 回放与期望输出一致
+
+**schema**：
+
+1. 拉取 open-typing-texts 权威 schema（`ott-repo.schema.json` + `ott-rule-v2.schema.json`，钉扎 tag）
+2. 校验 `ott-repo.json` 整体通过 Repo schema、每个 `ott-rule` 通过 v2 schema
+3. 断言 `sources[]` 非空（防空壳退化）
+
+本地复跑全部检查只需要 Python 3 标准库：`python tools/hub.py validate && python tools/hub.py build --check && python tools/hub.py verify && python tools/hub.py fixtures`。
 
 ## 相关仓库
 

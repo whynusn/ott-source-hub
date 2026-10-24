@@ -1,0 +1,14 @@
+{
+  "id": "jinrishici",
+  "type": "bridge",
+  "label": "今日诗词（古诗）",
+  "bridge_kind": "generic-http",
+  "endpoint": "https://v1.jinrishici.com/all.json",
+  "requires_credentials": false,
+  "tags": [
+    "poetry",
+    "chinese",
+    "dynamic"
+  ],
+  "default_enabled": true
+}

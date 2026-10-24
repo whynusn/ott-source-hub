@@ -1,0 +1,13 @@
+{
+  "id": "jisubei",
+  "type": "rule",
+  "label": "极速杯（赛文 API）",
+  "rule": "code/rule.json",
+  "tags": [
+    "typing",
+    "jisubei",
+    "chinese",
+    "daily"
+  ],
+  "default_enabled": true
+}
