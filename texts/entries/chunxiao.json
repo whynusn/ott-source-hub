@@ -1,0 +1,21 @@
+{
+  "entry_id": "chunxiao",
+  "source_key": "texts",
+  "title": "春晓",
+  "preview": "春眠不觉晓，处处闻啼鸟。 夜来风雨声，花落知多少。",
+  "char_count": 25,
+  "content_mode": "inline",
+  "current_revision_id": "r7bdcafef238d",
+  "tags": [
+    "唐诗",
+    "古典",
+    "短诗"
+  ],
+  "author": "孟浩然",
+  "license": "public-domain",
+  "source": "《孟浩然集》；作者逝世逾 1200 年，公有领域",
+  "language": "zh",
+  "revision_id": "r7bdcafef238d",
+  "content_hash": "sha256:7bdcafef238d1239cd01563c9193ebfdaef0b086171c09f252da24b8fb42bf28",
+  "content": "春眠不觉晓，处处闻啼鸟。\n夜来风雨声，花落知多少。"
+}

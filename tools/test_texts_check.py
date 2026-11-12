@@ -139,5 +139,5 @@ def test_check_all_rejects_unknown_top_level_file(tmp_path):
 def test_shipped_pilot_texts_pass(tmp_path):
     entries, errors = texts_check.check_all(ROOT)
     assert errors == []
-    assert {e["id"] for e in entries} == {"jingyesi", "dengguangquelou"}
+    assert {e["id"] for e in entries} == {"jingyesi", "dengguangquelou", "chunxiao"}
     assert all(e["license"] == "public-domain" for e in entries)

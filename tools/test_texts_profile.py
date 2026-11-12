@@ -44,7 +44,11 @@ def _make_texts_dir(tmp_path: Path, extra: dict[str, str] | None = None) -> Path
 def test_shipped_profile_inline_shape():
     files = hub.build_texts_profile(ROOT)
     entries = json.loads(files["texts/entries.json"])["entries"]
-    assert [e["entry_id"] for e in entries] == ["dengguangquelou", "jingyesi"]
+    assert [e["entry_id"] for e in entries] == [
+        "chunxiao",
+        "dengguangquelou",
+        "jingyesi",
+    ]
     for entry in entries:
         assert entry["content_mode"] == "inline"
         assert entry["source_key"] == "texts"
@@ -60,7 +64,7 @@ def test_shipped_profile_inline_shape():
     assert "texts/segments/" not in "".join(files)
     sources = json.loads(files["texts/sources.json"])["sources"]
     assert sources[0]["source_key"] == "texts"
-    assert sources[0]["entry_count"] == 2
+    assert sources[0]["entry_count"] == 3
     profile = json.loads(files["texts/ott.json"])
     assert profile["profiles"] == ["static"]
     assert profile["authority_id"] == "texts.ott-source-hub"

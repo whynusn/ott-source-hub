@@ -6,9 +6,9 @@
       "source_key": "texts",
       "label": "社区文本库",
       "description": "社区投稿的公有领域 / 开源许可静态文本",
-      "char_count": 50,
-      "charCount": 50,
-      "entry_count": 2,
+      "char_count": 75,
+      "charCount": 75,
+      "entry_count": 3,
       "tags": [
         "community",
         "static"
