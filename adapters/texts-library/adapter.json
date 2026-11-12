@@ -1,0 +1,30 @@
+{
+  "authority": "texts.ott-source-hub",
+  "default_enabled": true,
+  "endpoints": [
+    {
+      "priority": 1,
+      "profile": "static",
+      "url": "https://whynusn.github.io/ott-source-hub/texts/"
+    },
+    {
+      "priority": 2,
+      "profile": "static",
+      "url": "https://cdn.jsdelivr.net/gh/whynusn/ott-source-hub@main/texts/"
+    },
+    {
+      "priority": 3,
+      "profile": "static",
+      "url": "https://raw.githubusercontent.com/whynusn/ott-source-hub/main/texts/"
+    }
+  ],
+  "id": "texts-library",
+  "label": "社区文本库（静态）",
+  "tags": [
+    "community",
+    "static",
+    "chinese",
+    "poetry"
+  ],
+  "type": "instance"
+}

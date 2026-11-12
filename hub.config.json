@@ -20,7 +20,8 @@
     "hitokoto",
     "jisubei",
     "jinrishici",
-    "zenquotes"
+    "zenquotes",
+    "texts-library"
   ],
   "signing": {
     "pubkey": "8b8392d551ddb45173db18ceb076d8cbb0eb46990b91a33a60b51edb45900335",

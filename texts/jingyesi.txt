@@ -1,0 +1,10 @@
+---
+title: 静夜思
+author: 李白
+source: 《李白集》；作者逝世逾 1200 年，公有领域
+license: public-domain
+language: zh
+tags: 唐诗, 古典, 短诗
+---
+床前明月光，疑是地上霜。
+举头望明月，低头思故乡。

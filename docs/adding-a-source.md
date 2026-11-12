@@ -12,6 +12,7 @@
 
 | 类型 | `adapter.json.type` | 适用场景 | 示例 |
 |:---|:---|:---|:---|
+| L1 文本 | —（`texts/*.txt`） | 交一份纯文本（文章/诗/名言），不用写代码 | `texts/jingyesi.txt`（静夜思） |
 | L1 规则 | `rule` | 简单 JSON API，固定提取路径 | 一言（hitokoto） |
 | L1.5 规则 | `rule`（含 `steps`） | 需要加密/编码/动态构造请求体 | 极速杯（AES-CBC 加密请求） |
 | L0 实例 | `instance` | 指向已有 OTT Core 部署 | 自建文本服务 |
@@ -85,6 +86,35 @@ adapters/<source-id>/
 - 脚本 checksum 由 `build` 自动计算写入 manifest，**不要手算**。
 - fixtures 的 `expected.json` 必须是**列表**（与 `fetch_entries()` 返回值同形）。
 - 模板：`adapters/zenquotes/`。
+
+## L1 文本投稿（texts/，不用写代码）
+
+只会打字就能贡献：交一个 `.txt` + 文件头声明，PR 到 `texts/` 目录。
+完整规范（front-matter 字段、许可白名单、拒绝清单、查重、合规扫描、
+发布形态）见 `texts/README.md`，这里只记流程：
+
+```bash
+# 1. 新建 texts/<id>.txt（id 用小写英文 / 数字 / 下划线），按规范写文件头 + 正文
+#    GitHub 网页端点“Add file”就能做，不用装任何工具、不用懂 git
+
+# 2. 本地自检（零依赖，仅需 Python 3 标准库）
+python tools/hub.py texts      # 格式 / 许可白名单 / 查重 / 合规扫描
+python tools/hub.py build      # 通过后生成 ott-repo.json + texts/ 静态 profile
+python tools/hub.py build --check   # 确认产物与源文件一致
+
+# 3. 提交 PR：包含 texts/<id>.txt + 重新生成的 texts/ 静态 profile 文件
+#    （entries.json / entries/<id>.json；长文另有 segments/ 分段）
+```
+
+- 许可白名单：`CC0` / `public-domain` / `CC-BY` / `CC-BY-SA` / `original`
+  （作者原创声明），`front-matter` 缺 `license` / `source` 拒绝入库。
+- 不收：歌词、连载小说、教材、考试真题、未授权转载的现代作品
+  （`texts/deny-list.txt`）。
+- 合规扫描命中（`texts/compliance-words.txt`）即 CI 失败，进人工复核；
+  误拦请在 PR 中说明，由维护者调整词表。
+- 投稿文本随 `texts-library`（`ott-instance`，static profile）进 manifest，
+  三通道分发（Pages / jsDelivr / raw）；manifest 签名失效是预期的，
+  维护者发布时统一重签（见上文“流程总览”）。
 
 ## instance（L0）
 

@@ -8,6 +8,8 @@
   fixtures    用 fixtures/responses 回放 ott-script 的 fetch_entries() 并比对 expected
   sign        用维护者私钥（种子文件）对 ott-repo.json 重新签名（本地/CI 受保护环境）
   new-source  生成新源的 adapter 包脚手架
+  texts       L1 文本投稿检查：texts/*.txt 的格式 / 许可 / 查重 / 合规扫描
+              （build 在生成静态 profile 前也会先跑，坏文本进不了构建产物）
 
 设计约束：仅依赖 Python 标准库（Ed25519 为内置纯 Python 实现，RFC 8032），
 保证任何贡献者零安装即可运行。签名口径与 OTT 协议一致：
@@ -25,6 +27,12 @@ import sys
 import types
 from datetime import datetime
 from pathlib import Path
+
+try:
+    import texts_check
+except ImportError:  # 以模块方式运行等场景：显式把 tools/ 加进导入路径
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import texts_check
 
 # ---------------------------------------------------------------- Ed25519 ---
 # 纯 Python Ed25519（RFC 8032），扩展坐标。仅用于清单签名/验签，数据量小。
@@ -212,11 +220,14 @@ def build_source(root: Path, pkg_dir: Path, pkg: dict) -> dict:
             "default_enabled": pkg.get("default_enabled", True),
         }
     if ptype == "instance":
+        # ott-repo schema 对 ott-instance 用 additionalProperties: false，
+        # 只允许 type / authority / label / endpoints / tags / default_enabled：
+        # 包里多余的键（包括旧的 instance_id）一律不进 manifest，否则 CI 的
+        # schema 校验失败。authority 即实例身份，不再另设 instance_id。
         entry = {"type": "ott-instance"}
         for key, value in pkg.items():
             if key not in ("id", "type"):
                 entry[key] = value
-        entry["instance_id"] = pkg["id"]
         return entry
     raise SystemExit(f"未知 adapter 类型: {ptype}（{pkg_dir}）")
 
@@ -246,6 +257,145 @@ def build_manifest(root: Path) -> dict:
     manifest["mirrors"] = cfg.get("mirrors", [])
     manifest["sources"] = sources
     return manifest
+
+
+def _texts_preview(body: str) -> str:
+    """条目预览：正文压成一行，截 60 字。"""
+    return " ".join(body.split())[:60]
+
+
+def _texts_summary(entry: dict) -> dict:
+    mode = "inline" if entry["char_count"] <= texts_check.SEGMENT_SIZE else "segmented"
+    return {
+        "entry_id": entry["id"],
+        "source_key": "texts",
+        "title": entry["title"],
+        "preview": _texts_preview(entry["body"]),
+        "char_count": entry["char_count"],
+        "content_mode": mode,
+        "current_revision_id": entry["revision_id"],
+        "tags": entry["tags"],
+        "author": entry["author"],
+        "license": entry["license"],
+        "source": entry["source"],
+        "language": entry["language"],
+    }
+
+
+def _texts_detail(entry: dict) -> dict:
+    detail = _texts_summary(entry)
+    detail["revision_id"] = entry["revision_id"]
+    detail["content_hash"] = entry["content_hash"]
+    if detail["content_mode"] == "inline":
+        detail["content"] = entry["body"]
+    else:
+        size = texts_check.SEGMENT_SIZE
+        detail["segment_count"] = (entry["char_count"] + size - 1) // size
+        detail["segment_size_hint"] = size
+    return detail
+
+
+def _dump_json_text(obj) -> str:
+    return json.dumps(obj, ensure_ascii=False, indent=2) + "\n"
+
+
+def build_texts_profile(root: Path) -> dict[str, str]:
+    """由 texts/*.txt 生成 Static Profile 文件：相对路径 -> 内容。
+
+    形态对齐 OTT Core v1 Static Profile（typetype 客户端直接消费）：
+    entries.json / entries/<id>.json / segments/<revision>/<n>.txt /
+    sources.json / ott.json。短文（<= SEGMENT_SIZE）走 inline，长文走
+    segmented；revision 由正文哈希派生，正文一改旧分段即失效。
+    生成内容不含时间戳，保证构建确定性：同一批 .txt 反复 build 得到
+    同一批文件，build --check 才稳定。检查不过时抛 ValueError（附全部错误）。
+    """
+    entries, errors = texts_check.check_all(root)
+    if errors:
+        raise ValueError("\n".join(errors))
+    entries = sorted(entries, key=lambda e: e["id"])
+    files: dict[str, str] = {}
+    summaries = [_texts_summary(e) for e in entries]
+    files["texts/entries.json"] = _dump_json_text(
+        {"entries": summaries, "total": len(summaries), "page": 1, "limit": 200, "pages": 1}
+    )
+    total_chars = 0
+    for entry in entries:
+        total_chars += entry["char_count"]
+        files[f"texts/entries/{entry['id']}.json"] = _dump_json_text(
+            _texts_detail(entry)
+        )
+        if _texts_summary(entry)["content_mode"] == "segmented":
+            size = texts_check.SEGMENT_SIZE
+            body = entry["body"]
+            for i in range((len(body) + size - 1) // size):
+                files[f"texts/segments/{entry['revision_id']}/{i + 1}.txt"] = body[
+                    i * size : (i + 1) * size
+                ]
+    files["texts/sources.json"] = _dump_json_text(
+        {
+            "protocol": "ott",
+            "version": "1.0",
+            "sources": [
+                {
+                    "source_key": "texts",
+                    "label": "社区文本库",
+                    "description": "社区投稿的公有领域 / 开源许可静态文本",
+                    "char_count": total_chars,
+                    "charCount": total_chars,
+                    "entry_count": len(entries),
+                    "tags": ["community", "static"],
+                    "rights_summary": (
+                        "每篇正文见 front-matter license"
+                        "（CC0 / 公有领域 / CC-BY / CC-BY-SA / 作者原创声明）"
+                    ),
+                    "license": "mixed",
+                    "origin": "ott-source-hub texts/",
+                }
+            ],
+        }
+    )
+    files["texts/ott.json"] = _dump_json_text(
+        {
+            "protocol": "ott",
+            "version": "1.0",
+            "profiles": ["static"],
+            "adapter_version": "1.0.0",
+            "authority_id": "texts.ott-source-hub",
+            "repo_url": "https://github.com/whynusn/ott-source-hub",
+            "features": {
+                "entry_summary": True,
+                "inline_content": True,
+                "segmented_content": True,
+                "search": False,
+                "static_fallback": False,
+            },
+        }
+    )
+    return files
+
+
+def _stale_texts_profile_files(root: Path, expected: set[str]) -> list[str]:
+    """texts/entries/ 与 texts/segments/ 下多余的生成文件（旧 id / 旧 revision 残留）。"""
+    stale = []
+    for base in (root / "texts" / "entries", root / "texts" / "segments"):
+        if not base.exists():
+            continue
+        for path in sorted(base.rglob("*")):
+            if path.is_file():
+                rel = path.relative_to(root).as_posix()
+                if rel not in expected:
+                    stale.append(rel)
+    return stale
+
+
+def cmd_texts(root: Path) -> int:
+    entries, errors = texts_check.check_all(root)
+    if errors:
+        for e in errors:
+            print(f"错误：{e}", file=sys.stderr)
+        return 1
+    print(f"texts OK：{len(entries)} 篇（格式 / 许可 / 查重 / 合规扫描全部通过）")
+    return 0
 
 
 def cmd_build(root: Path, check: bool) -> int:
@@ -281,18 +431,52 @@ def cmd_build(root: Path, check: bool) -> int:
     ):
         ordered[key] = manifest[key]
 
+    # L1 文本投稿：先过门禁，再生成 texts/ 静态 profile（坏文本不进产物）
+    try:
+        profile_files = build_texts_profile(root)
+    except ValueError as exc:
+        print(f"texts 检查失败：\n{exc}", file=sys.stderr)
+        return 1
+
     if check:
         if existing is None:
             print("ott-repo.json 不存在，无法比对")
             return 1
-        if existing == ordered:
-            print("build --check OK：ott-repo.json 与 adapter 包一致")
-            return 0
-        diff = [k for k in ordered if existing.get(k) != ordered[k]]
-        print(f"build --check 失败：不一致的顶层字段 {diff} — 请运行 build 并提交")
-        return 1
+        problems: list[str] = []
+        if existing != ordered:
+            diff = [k for k in ordered if existing.get(k) != ordered[k]]
+            problems.append(f"ott-repo.json 不一致的顶层字段 {diff} — 请运行 build 并提交")
+        for rel, content in sorted(profile_files.items()):
+            path = root / rel
+            if not path.exists():
+                problems.append(f"texts 缺少生成文件 {rel} — 请运行 build 并提交")
+            elif path.read_text(encoding="utf-8") != content:
+                problems.append(f"texts 生成文件过期 {rel} — 请运行 build 并提交")
+        stale = _stale_texts_profile_files(root, set(profile_files))
+        for rel in stale:
+            problems.append(f"texts 残留旧生成文件 {rel} — 请运行 build 清理并提交")
+        if problems:
+            for p in problems:
+                print(f"build --check 失败：{p}")
+            return 1
+        print("build --check OK：ott-repo.json 与 texts/ 静态 profile 均与源文件一致")
+        return 0
     dump_json(manifest_path, ordered)
     print(f"已生成 ott-repo.json：{len(ordered['sources'])} 个源")
+    for rel, content in sorted(profile_files.items()):
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+    for rel in _stale_texts_profile_files(root, set(profile_files)):
+        (root / rel).unlink()
+        print(f"已清理旧生成文件：{rel}")
+    # 清掉变空的旧 revision 分段目录
+    segments_dir = root / "texts" / "segments"
+    if segments_dir.exists():
+        for child in sorted(segments_dir.iterdir()):
+            if child.is_dir() and not any(child.iterdir()):
+                child.rmdir()
+    print(f"已生成 texts/ 静态 profile：{len(profile_files)} 个文件")
     return 0
 
 
@@ -339,6 +523,30 @@ def cmd_validate(root: Path) -> int:
         elif ptype == "bridge":
             if not pkg.get("endpoint") or not pkg.get("bridge_kind"):
                 errors.append(f"{prefix}: bridge 包必须声明 endpoint 与 bridge_kind")
+        elif ptype == "instance":
+            # ott-instance 只允许 schema 白名单内的键（见 build_source 注释）
+            allowed = {
+                "id", "type", "authority", "label", "endpoints", "tags",
+                "default_enabled",
+            }
+            extra = sorted(set(pkg) - allowed)
+            if extra:
+                errors.append(f"{prefix}: instance 包有多余字段 {extra}（ott-repo schema 不允许）")
+            if not pkg.get("authority"):
+                errors.append(f"{prefix}: instance 包必须声明 authority")
+            endpoints = pkg.get("endpoints")
+            if not isinstance(endpoints, list) or not endpoints:
+                errors.append(f"{prefix}: instance 包必须声明非空 endpoints 列表")
+            else:
+                for ep in endpoints:
+                    if not isinstance(ep, dict) or not ep.get("url"):
+                        errors.append(f"{prefix}: endpoints 每一项须含 url")
+                    elif ep.get("profile") not in (None, "static", "service"):
+                        errors.append(f"{prefix}: endpoint profile 只允许 static / service")
+                    elif "priority" in ep and (
+                        not isinstance(ep["priority"], int) or ep["priority"] < 1
+                    ):
+                        errors.append(f"{prefix}: endpoint priority 须为 ≥1 的整数")
         print(f"validate OK: {prefix} ({ptype})")
     if errors:
         for e in errors:
@@ -545,6 +753,7 @@ def main() -> int:
     sub.add_parser("validate")
     sub.add_parser("verify")
     sub.add_parser("fixtures")
+    sub.add_parser("texts")
     s = sub.add_parser("sign")
     s.add_argument("--key-file", type=Path, required=True)
     n = sub.add_parser("new-source")
@@ -560,6 +769,8 @@ def main() -> int:
         return cmd_verify(root)
     if args.cmd == "fixtures":
         return cmd_fixtures(root)
+    if args.cmd == "texts":
+        return cmd_texts(root)
     if args.cmd == "sign":
         return cmd_sign(root, args.key_file)
     if args.cmd == "new-source":

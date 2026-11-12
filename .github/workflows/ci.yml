@@ -19,6 +19,9 @@ jobs:
       - name: Validate adapter packages
         run: python tools/hub.py validate
 
+      - name: Check L1 text submissions
+        run: python tools/hub.py texts
+
       - name: Manifest is fresh (built from packages, not hand-edited)
         run: python tools/hub.py build --check
 

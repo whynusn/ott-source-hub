@@ -16,8 +16,9 @@
 | **L1.5** | `ott-rule` (DSL) | 极速杯（赛文 API） | AES-CBC 加密请求构造当日文本 | ✅ 每日文本变化 |
 | **L2** | `ott-bridge` | 今日诗词（古诗） | `v1.jinrishici.com/all.json` 随机古诗 | ✅ 每次拉取变化 |
 | **L3** | `ott-script` | 英文名言（zenquotes） | `zenquotes.io` 随机英文名言，签名执行 | ✅ 每次拉取变化 |
+| **L1** | `ott-instance`（static） | 社区文本库 | 本仓 `texts/` 投稿文本（公有领域 / 开源许可），静态分发 | ❌ 内容随投稿更新 |
 
-> L0（`ott-instance`）为指向现有 OTT Core 部署的静态端点，本仓库当前无托管实例，故暂未列出；L0 源的接入路径见 `docs/adding-a-source.md`。
+> L0（`ott-instance`）为指向现有 OTT Core 部署的静态端点，本仓库当前无托管实例，故暂未列出；L0 源的接入路径见 `docs/adding-a-source.md`。社区文本库同样是 `ott-instance`（static profile），但文本由本仓 `texts/` 直接托管——投稿指南见 `texts/README.md`。
 
 ## 协议层级速查
 
@@ -46,6 +47,16 @@ ott-source-hub/
 │       └── fixtures/          ← mock 响应 + 期望输出
 ├── docs/
 │   └── adding-a-source.md     ← 贡献指南：如何添加新源
+├── texts/                     ← L1 社区文本库（投稿见 texts/README.md）
+│   ├── README.md              ← 投稿指南 + front-matter 规范
+│   ├── *.txt                  ← 投稿正文（front-matter + 正文，唯一事实来源）
+│   ├── deny-list.txt          ← 拒绝清单（不收的来源/关键词）
+│   ├── compliance-words.txt   ← 合规扫描词表
+│   ├── entries.json           ← 构建产物：条目摘要（勿手改）
+│   ├── entries/<id>.json      ← 构建产物：条目详情（勿手改）
+│   ├── segments/<rev>/<n>.txt ← 构建产物：长文分段（勿手改）
+│   ├── sources.json           ← 构建产物：源描述（勿手改）
+│   └── ott.json               ← 构建产物：profile 能力声明（勿手改）
 └── README.md                  ← 本文件
 ```
 
@@ -83,9 +94,10 @@ typetype 全新安装会默认预置本仓库订阅（开箱即用）。
 **hub-checks**（零依赖、离线）：
 
 1. `tools/hub.py validate` — 每个 adapter 包结构完整
-2. `tools/hub.py build --check` — `ott-repo.json` 与各包严格一致（防手改产物/包漂移）
-3. `tools/hub.py verify` — manifest Ed25519 签名自洽 + 脚本 checksum 核对
-4. `tools/hub.py fixtures` — 脚本源 mock 回放与期望输出一致
+2. `tools/hub.py texts` — L1 文本投稿检查（`texts/*.txt` 的格式 / 许可白名单 / 查重 / 合规扫描）
+3. `tools/hub.py build --check` — `ott-repo.json` 与各包严格一致（防手改产物/包漂移），`texts/` 静态 profile 与 `.txt` 一致（防手改产物/源漂移）
+4. `tools/hub.py verify` — manifest Ed25519 签名自洽 + 脚本 checksum 核对
+5. `tools/hub.py fixtures` — 脚本源 mock 回放与期望输出一致
 
 **schema**：
 
@@ -93,7 +105,11 @@ typetype 全新安装会默认预置本仓库订阅（开箱即用）。
 2. 校验 `ott-repo.json` 整体通过 Repo schema、每个 `ott-rule` 通过 v2 schema
 3. 断言 `sources[]` 非空（防空壳退化）
 
-本地复跑全部检查只需要 Python 3 标准库：`python tools/hub.py validate && python tools/hub.py build --check && python tools/hub.py verify && python tools/hub.py fixtures`。
+本地复跑全部检查只需要 Python 3 标准库：`python tools/hub.py validate && python tools/hub.py texts && python tools/hub.py build --check && python tools/hub.py verify && python tools/hub.py fixtures`。
+
+> 注意：源内容变化后旧签名会失效，`verify` 会报“manifest 无签名”——这是预期的
+> （见 `docs/adding-a-source.md`），维护者合并后在发布时用 `tools/hub.py sign` 统一重签。
+> 本地门禁的其余四项必须全过；`verify` 的脚本 checksum 核对仍须通过。
 
 ## 相关仓库
 
