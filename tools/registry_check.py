@@ -3,12 +3,13 @@
 
 Zero-dependency, offline. Checks structure, required fields, formats
 (https URLs, 64-hex pubkey fingerprints, 128-hex signatures), the status
-enum, and duplicate repo_id values. Signature verification itself is the
-registry maintainer's publish step (see registry/README.md); this script
-only checks that a present signature has the right shape.
+enum, and duplicate repo_id values. With ``--verify`` it also
+crypto-verifies ``trust.signature`` against ``trust.pubkey`` over the
+canonical bytes (trust object removed) — the publish-time check; without
+it, a present signature is only shape-checked.
 
 Usage:
-    python tools/registry_check.py [--registry PATH] [--schema PATH]
+    python tools/registry_check.py [--registry PATH] [--schema PATH] [--verify]
 Exit code 0 when valid, 1 with a list of problems otherwise.
 """
 
@@ -19,6 +20,8 @@ import json
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 ROOT = Path(__file__).resolve().parent.parent
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
@@ -97,10 +100,41 @@ def validate_registry(data: object) -> list[str]:
     return problems
 
 
+def verify_registry_signature(data: dict) -> str | None:
+    """Crypto-verify the registry signature; None means valid.
+
+    The signature covers the canonical bytes of the document with the
+    ``trust`` object removed (same mouth as the hub manifest). Returns an
+    error string when unsigned, malformed, or invalid.
+    """
+    import hub
+
+    trust = data.get("trust")
+    if not isinstance(trust, dict):
+        return "trust object missing: registry is unsigned"
+    pubkey = trust.get("pubkey")
+    sig = trust.get("signature")
+    if not pubkey or not sig:
+        return "trust.pubkey/trust.signature missing: registry is unsigned"
+    try:
+        pub_bytes = bytes.fromhex(pubkey)
+        sig_bytes = bytes.fromhex(sig)
+    except ValueError:
+        return "trust.pubkey/trust.signature is not valid hex"
+    if not hub.ed25519_verify(pub_bytes, sig_bytes, hub.canonical_bytes(data)):
+        return "trust.signature does not verify against trust.pubkey"
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Validate the OTT registry index.")
     parser.add_argument("--registry", default=str(ROOT / "registry" / "registry.json"))
     parser.add_argument("--schema", default=str(ROOT / "registry" / "registry.schema.json"))
+    parser.add_argument(
+        "--verify",
+        action="store_true",
+        help="also crypto-verify trust.signature against trust.pubkey",
+    )
     args = parser.parse_args(argv)
     schema_path = Path(args.schema)
     if schema_path.exists():
@@ -120,6 +154,13 @@ def main(argv: list[str] | None = None) -> int:
         for problem in problems:
             print(f"  - {problem}")
         return 1
+    if args.verify:
+        error = verify_registry_signature(data)
+        if error is not None:
+            print(f"registry signature INVALID: {error}")
+            return 1
+        print(f"registry OK: {len(data['hubs'])} hub(s), signature valid")
+        return 0
     print(f"registry OK: {len(data['hubs'])} hub(s)")
     return 0
 
