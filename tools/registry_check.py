@@ -135,6 +135,13 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="also crypto-verify trust.signature against trust.pubkey",
     )
+    parser.add_argument(
+        "--verify-endorsements",
+        action="store_true",
+        help="also crypto-verify every inline endorsement (endorser must be "
+        "a listed hub, no self-endorsement, no duplicates, signature must "
+        "verify over the endorsed (repo_id, fingerprint) pair)",
+    )
     args = parser.parse_args(argv)
     schema_path = Path(args.schema)
     if schema_path.exists():
@@ -154,14 +161,29 @@ def main(argv: list[str] | None = None) -> int:
         for problem in problems:
             print(f"  - {problem}")
         return 1
+    notes: list[str] = []
+    if args.verify_endorsements:
+        import registry_endorse
+
+        endorsement_problems = registry_endorse.verify_inline_endorsements(data)
+        if endorsement_problems:
+            print(
+                f"registry endorsements INVALID "
+                f"({len(endorsement_problems)} problem(s)):"
+            )
+            for problem in endorsement_problems:
+                print(f"  - {problem}")
+            return 1
+        total = sum(len(h.get("endorsements", [])) for h in data["hubs"])
+        notes.append(f"{total} endorsement(s) verified")
     if args.verify:
         error = verify_registry_signature(data)
         if error is not None:
             print(f"registry signature INVALID: {error}")
             return 1
-        print(f"registry OK: {len(data['hubs'])} hub(s), signature valid")
-        return 0
-    print(f"registry OK: {len(data['hubs'])} hub(s)")
+        notes.append("signature valid")
+    suffix = f", {', '.join(notes)}" if notes else ""
+    print(f"registry OK: {len(data['hubs'])} hub(s){suffix}")
     return 0
 
 

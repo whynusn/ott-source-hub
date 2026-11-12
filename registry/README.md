@@ -16,15 +16,18 @@
 |---|---|
 | `registry.json` | 索引本体（构建产物之外的手写清单，由维护者签名发布） |
 | `registry.schema.json` | 索引的 JSON Schema（字段、必填、格式） |
+| `registry/endorsements/` | 背书文件目录：每份背书一个 JSON 文件，以 PR 提交；聚合后折进 `registry.json`（见 `registry/endorsements/README.md`） |
 | `GOVERNANCE.md` | 治理：角色、决策、背书、除名 |
 | `TAKEDOWN.md` | 下架流程 |
-| `../tools/registry_check.py` | 零依赖校验脚本（字段、格式、去重；`--verify` 验签名） |
+| `../tools/registry_check.py` | 零依赖校验脚本（字段、格式、去重；`--verify` 验签名；`--verify-endorsements` 验背书） |
 | `../tools/registry_sign.py` | 发布签名脚本（维护者私钥签发，见下） |
+| `../tools/registry_endorse.py` | 背书签发（`sign`）与聚合（`aggregate`）脚本（D3-part1） |
 | `../tools/test_registry_sign.py` | 签名流程测试（临时密钥往返 + 篡改 / 错钥拒绝） |
+| `../tools/test_registry_endorse.py` | 背书流程测试（签发 / 聚合 / 验签，含伪造背书拒绝） |
 
 ## 字段速览
 
-每个 hub 一条：`repo_id`（与该 hub manifest 里的 `repo_id` 一致）、`name`、`manifest_url`（必须是 https）、`pubkey_fingerprint`（该 hub 自己的 Ed25519 公钥，64 位 hex，客户端带外钉扎）、`mirrors`、`tags`、`status`（`active` / `suspended` / `unmaintained`）、`endorsements`（其他 hub 维护者的背书，D3 落验签）。
+每个 hub 一条：`repo_id`（与该 hub manifest 里的 `repo_id` 一致）、`name`、`manifest_url`（必须是 https）、`pubkey_fingerprint`（该 hub 自己的 Ed25519 公钥，64 位 hex，客户端带外钉扎）、`mirrors`、`tags`、`status`（`active` / `suspended` / `unmaintained`）、`endorsements`（其他 hub 维护者的背书，D3-part1 已落验签：只计验签通过的，伪造背书不计入展示数）。
 
 `trust` 是注册表自身的签名：维护者在发布时用注册表私钥对“去掉 trust 字段后的规范字节”签名。`required: false` 表示当前索引未签名；签名后客户端校验，不通过则拒绝整份索引。
 
@@ -38,6 +41,15 @@
 安全网：签名脚本先跑形状校验，形状不过拒绝签名；推导出的公钥与 `trust.pubkey` 已登记的不一致时拒绝签名（不静默改换信任根）；客户端侧的验签口径与本仓 `tools/hub.py` 的 manifest 验签口径一致（去掉 trust 后的 canonical JSON）。
 
 当前状态：示例索引仍是 `required: false` 未签名状态——维护者私钥不在本环境，签名由维护者在发布时执行（见 ADR-002）；客户端已按 `trust.required` 声明行事，未签名时照常展示并标注签名状态。
+
+## 背书流程（D3-part1 落地）
+
+背书文件以 PR 形式提交到 `registry/endorsements/`（每份背书一个文件，格式与规则见
+该目录 `README.md`）；维护者合并后跑 `registry_endorse.py aggregate` 把验签通过
+的背书折进 `registry.json`，再用 `registry_check.py --verify-endorsements` 复核，
+最后重签发布（内容已变，旧签名失效）。客户端只计验签通过的背书数，伪造、错 key、
+自背书、重复、目标换 key 后的旧背书一律不计入。背书不是准入，只是排序与展示信号
+（见 ADR-003）。
 
 ## 如何申请列入
 
