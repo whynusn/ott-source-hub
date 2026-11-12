@@ -46,7 +46,11 @@ ott-source-hub/
 │       ├── code/              ← rule.json（规则源）或 script.py（脚本源）
 │       └── fixtures/          ← mock 响应 + 期望输出
 ├── docs/
-│   └── adding-a-source.md     ← 贡献指南：如何添加新源
+│   ├── adding-a-source.md     ← 贡献指南：如何添加新源
+│   ├── scaffold/              ← L2 脚手架页（GitHub Pages 纯静态页，表单 → adapter 包 → 一键开 PR）
+│   │   ├── index.html         ← 页面（无外部资源）
+│   │   ├── scaffold.js        ← 纯逻辑（浏览器 + node 共用，tools/test_scaffold.py 门禁）
+│   │   └── README.md          ← 托管 / 机制 / 作用域说明
 ├── texts/                     ← L1 社区文本库（投稿见 texts/README.md）
 │   ├── README.md              ← 投稿指南 + front-matter 规范
 │   ├── *.txt                  ← 投稿正文（front-matter + 正文，唯一事实来源）

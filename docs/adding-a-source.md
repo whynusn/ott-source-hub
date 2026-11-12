@@ -2,6 +2,11 @@
 
 > 本指南教你如何向 `ott-source-hub` 添加一个新的文本源。
 >
+> **不会写 JSON？用脚手架页。** `docs/scaffold/`（GitHub Pages 纯静态页）：
+> 填表单 → 浏览器本地生成合规的 adapter 包 → 一键开 PR，全程零服务器、
+> 零本地环境。只支持 GET、无凭据、返回 JSON 的公开 API（L1 rule 型）；
+> 需要 POST / 加密 / 登录的接口仍走下面的手工流程。
+>
 > **核心规则：你只写一个 adapter 包，永远不要手改 `ott-repo.json`，也永远不需要签名。**
 > `ott-repo.json` 是构建产物，由 `tools/hub.py` 从各 adapter 包聚合生成；
 > 签名由维护者在发布时统一完成。贡献者全程不接触任何私钥。
