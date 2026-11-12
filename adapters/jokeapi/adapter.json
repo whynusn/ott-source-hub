@@ -1,0 +1,11 @@
+{
+  "id": "jokeapi",
+  "type": "rule",
+  "label": "英文笑话",
+  "rule": "code/rule.json",
+  "tags": [
+    "joke",
+    "english"
+  ],
+  "default_enabled": true
+}

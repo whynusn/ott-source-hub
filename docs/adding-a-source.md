@@ -6,6 +6,8 @@
 > 填表单 → 浏览器本地生成合规的 adapter 包 → 一键开 PR，全程零服务器、
 > 零本地环境。只支持 GET、无凭据、返回 JSON 的公开 API（L1 rule 型）；
 > 需要 POST / 加密 / 登录的接口仍走下面的手工流程。
+> 已验证：`jokeapi`（英文笑话）即由脚手架页生成、零手工改动入库
+> （D5-part2 演练，见 `docs/decisions/007-d5-part2-scaffold-rehearsal.md`）。
 >
 > **核心规则：你只写一个 adapter 包，永远不要手改 `ott-repo.json`，也永远不需要签名。**
 > `ott-repo.json` 是构建产物，由 `tools/hub.py` 从各 adapter 包聚合生成；

@@ -264,3 +264,131 @@ def test_scaffold_js_is_deterministic_json():
     files_a = node_call("buildAdapterPackage", HITOKOTO_FORM)
     files_b = node_call("buildAdapterPackage", HITOKOTO_FORM)
     assert files_a == files_b
+
+
+# ---------------------------------------------------------------------------
+# D5-part2 收口演练：脚手架页真实投稿复现（ADR-007）
+#
+# 2026-11-12 演练：以“不懂 git 的投稿人”视角，用脚手架页给 JokeAPI
+# （公开 JSON API，无凭据、无 token）填表，实测响应预览、生成包、走
+# 一键开 PR 链接；维护者按 PR 描述登记 source_order、跑全门禁后入库。
+# 以下断言把演练结果钉死：表单、实测样本、生成包与入库文件逐字节一致，
+# 入库状态过全门禁；任一环节退化即失败。
+# ---------------------------------------------------------------------------
+
+JOKEAPI_FORM = {
+    "id": "jokeapi",
+    "label": "英文笑话",
+    "tags": "joke, english",
+    "contributor": "D5-part2 演练",
+    "apiUrl": "https://v2.jokeapi.dev/joke/Programming,Misc,Pun?type=single&safe-mode",
+    "titlePath": "$.category",
+    "contentPath": "$.joke",
+    "truncate": True,
+    "tosStatus": "allowed",
+    "tosNote": "JokeAPI 官方文档说明：无需 API token、注册或付费即可使用（https://sv443.net/jokeapi/v2/）。",
+}
+
+# 2026-11-12T19:48Z 对上游的实测响应原文（演练时 curl 抓取）。
+JOKEAPI_LIVE_SAMPLE = {
+    "error": False,
+    "category": "Pun",
+    "type": "single",
+    "joke": 'A horse walks into a bar.\n"Hey", the Bartender says.\n"Sure", the horse replies.',
+    "flags": {
+        "nsfw": False,
+        "religious": False,
+        "political": False,
+        "racist": False,
+        "sexist": False,
+        "explicit": False,
+    },
+    "id": 73,
+    "safe": True,
+    "lang": "en",
+}
+
+JOKEAPI_FILES = [
+    "adapters/jokeapi/adapter.json",
+    "adapters/jokeapi/code/rule.json",
+    "adapters/jokeapi/README.md",
+]
+
+
+@needs_node
+def test_rehearsal_form_validates_clean():
+    """演练表单零错误、零警告（上游 ToS 允许、https、路径受引擎支持）。"""
+    result = node_call("validateForm", JOKEAPI_FORM)
+    assert result == {"errors": [], "warnings": []}
+
+
+@needs_node
+def test_rehearsal_live_sample_extracts():
+    """页面“测试抓取”预览：实测响应上标题与正文均取到非空值。"""
+    preview = node_call("previewExtraction", JOKEAPI_LIVE_SAMPLE, JOKEAPI_FORM)
+    assert preview["title"] == "Pun"
+    assert "horse walks into a bar" in preview["content"]
+
+
+@needs_node
+def test_rehearsal_package_matches_shipped_adapter():
+    """入库的三个文件与脚手架页生成结果逐字节一致（未经手工改动）。"""
+    files = node_call("buildAdapterPackage", JOKEAPI_FORM)
+    assert sorted(files) == sorted(JOKEAPI_FILES)
+    for rel in JOKEAPI_FILES:
+        shipped = (ROOT / rel).read_text(encoding="utf-8")
+        assert files[rel] == shipped, rel
+
+
+def test_rehearsal_source_registered():
+    """演练源已按 PR 描述登记进 source_order（维护者步骤已执行）。"""
+    cfg = json.loads((ROOT / "hub.config.json").read_text())
+    assert "jokeapi" in cfg["source_order"]
+
+
+@needs_node
+def test_rehearsal_shipped_adapter_passes_full_hub_gate(tmp_path):
+    """入库状态在临时仓里走完真实 CI 链：validate → build → build --check → fixtures。"""
+    repo = _copy_repo(tmp_path)
+
+    def run_hub(*args):
+        proc = subprocess.run(
+            [sys.executable, str(TOOLS / "hub.py"), "--root", str(repo), *args],
+            capture_output=True, text=True, timeout=120,
+        )
+        return proc
+
+    assert run_hub("validate").returncode == 0
+    built = run_hub("build")
+    assert built.returncode == 0, built.stderr
+    manifest = json.loads((repo / "ott-repo.json").read_text())
+    assert any(s.get("rule_id") == "jokeapi" for s in manifest["sources"])
+    assert run_hub("build", "--check").returncode == 0
+    assert run_hub("fixtures").returncode == 0
+
+
+@needs_node
+def test_rehearsal_pr_urls_round_trip():
+    """入库三文件的 .../new 一键开 PR 链接均在长度限制内且可逆解码。"""
+    files = node_call("buildAdapterPackage", JOKEAPI_FORM)
+    for rel in JOKEAPI_FILES:
+        pr = node_call("buildPrUrl", rel, files[rel])
+        assert pr["tooLong"] is False
+        parsed = urllib.parse.urlparse(pr["url"])
+        query = urllib.parse.parse_qs(parsed.query)
+        assert query["filename"] == [rel]
+        assert query["value"] == [files[rel]]
+
+
+@needs_node
+def test_rehearsal_probes_catch_mistakes():
+    """反向探针：投稿人常犯的两个错误在提交前就被页面拦下。
+    (1) 引擎不支持的 $.items[0] 写法被 validateForm 拒绝；
+    (2) 错取 twopart 专属字段 $.setup 时，实测预览正文为空，投稿人当场可见。"""
+    bad_path = dict(JOKEAPI_FORM, contentPath="$.items[0]")
+    result = node_call("validateForm", bad_path)
+    assert any("[*]" in e for e in result["errors"])
+
+    wrong_field = dict(JOKEAPI_FORM, contentPath="$.setup")
+    preview = node_call("previewExtraction", JOKEAPI_LIVE_SAMPLE, wrong_field)
+    assert preview["title"] == "Pun" and preview["content"] == ""

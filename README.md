@@ -13,6 +13,7 @@
 | 层级 | 类型 | 源 | 说明 | 动态 |
 |:---|:---|:---|:---|:---|
 | **L1** | `ott-rule` | 一言（中文句子） | `v1.hitokoto.cn/?c=i` 随机一言 | ✅ 每次拉取变化 |
+| **L1** | `ott-rule` | 英文笑话（jokeapi） | `v2.jokeapi.dev` 随机英文笑话（Programming/Misc/Pun，safe-mode） | ✅ 每次拉取变化 |
 | **L1.5** | `ott-rule` (DSL) | 极速杯（赛文 API） | AES-CBC 加密请求构造当日文本 | ✅ 每日文本变化 |
 | **L2** | `ott-bridge` | 今日诗词（古诗） | `v1.jinrishici.com/all.json` 随机古诗 | ✅ 每次拉取变化 |
 | **L3** | `ott-script` | 英文名言（zenquotes） | `zenquotes.io` 随机英文名言，签名执行 | ✅ 每次拉取变化 |

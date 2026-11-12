@@ -10,7 +10,7 @@
     "homepage": "https://github.com/whynusn"
   },
   "license": "CC-BY-SA-4.0",
-  "updated_at": "2026-11-12T16:53:28+00:00",
+  "updated_at": "2026-11-12T19:48:39+00:00",
   "mirrors": [
     {
       "url": "https://raw.githubusercontent.com/whynusn/ott-source-hub/main/ott-repo.json",
@@ -219,6 +219,42 @@
         "chinese",
         "poetry"
       ]
+    },
+    {
+      "type": "ott-rule",
+      "rule_id": "jokeapi",
+      "label": "英文笑话",
+      "rule": {
+        "kind": "json-api",
+        "request": {
+          "url": "https://v2.jokeapi.dev/joke/Programming,Misc,Pun?type=single&safe-mode",
+          "method": "GET",
+          "headers": {
+            "Accept": "application/json"
+          }
+        },
+        "extract": {
+          "title": "$.category",
+          "content": "$.joke"
+        },
+        "transform": [
+          "trim",
+          "truncate"
+        ],
+        "permissions": {
+          "network": [
+            "v2.jokeapi.dev"
+          ]
+        },
+        "rights": {
+          "min_api_level": 1
+        }
+      },
+      "tags": [
+        "joke",
+        "english"
+      ],
+      "default_enabled": true
     }
   ],
   "trust": {

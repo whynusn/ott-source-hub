@@ -1,0 +1,26 @@
+{
+  "kind": "json-api",
+  "request": {
+    "url": "https://v2.jokeapi.dev/joke/Programming,Misc,Pun?type=single&safe-mode",
+    "method": "GET",
+    "headers": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": {
+    "title": "$.category",
+    "content": "$.joke"
+  },
+  "transform": [
+    "trim",
+    "truncate"
+  ],
+  "permissions": {
+    "network": [
+      "v2.jokeapi.dev"
+    ]
+  },
+  "rights": {
+    "min_api_level": 1
+  }
+}

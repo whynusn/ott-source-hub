@@ -70,3 +70,24 @@ python -m pytest tools/test_scaffold.py -v
 覆盖：包生成与 `new-source` 骨架同形、生成包过 `hub.py validate`
 （临时仓）、JSON 路径提取与 Python 引擎逐例同值、表单校验正反例、
 PR 链接可逆解码、页面零外部资源结构检查。
+
+## D5-part2 演练：首个脚手架投稿已入库（ADR-007）
+
+2026-11-12，以“不懂 git 的投稿人”视角完整走了一遍本页流程，目标上游
+为 JokeAPI（公开 JSON API，无凭据、无 token、无付费）：
+
+- 表单：`id=jokeapi`，`label=英文笑话`，API
+  `https://v2.jokeapi.dev/joke/Programming,Misc,Pun?type=single&safe-mode`，
+  `title ← $.category`，`content ← $.joke`，`truncate` 开，ToS 状态“允许”
+  （官方文档说明无需 token、注册或付费）。
+- 实测预览：对当时的真实响应抓取，标题取到 `Pun`、正文取到完整笑话；
+  投稿人常犯的两个错误在提交前即被拦下——`$.items[0]` 写法被表单校验
+  拒绝、错取 twopart 专属字段 `$.setup` 时预览正文为空。
+- 生成包未经手工改动入库：`adapters/jokeapi/` 三个文件与本页
+  `buildAdapterPackage` 输出逐字节一致（`tools/test_scaffold.py`
+  演练断言钉死）；三个 `.../new` 开 PR 链接均在长度限制内且可逆解码。
+- 维护者按 PR 描述登记 `source_order` 后，`validate / build /
+  build --check / fixtures` 全过，`ott-repo.json` 含 `jokeapi`；
+  `verify` 仍报 manifest 无签名——D4 起的既有状态，发布时统一重签。
+
+演练结论：D5 验收“不懂 git 的用户按页操作能交出合规 PR”已覆盖。
