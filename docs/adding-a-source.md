@@ -115,13 +115,34 @@ python tools/hub.py build --check   # 确认产物与源文件一致
 
 - 许可白名单：`CC0` / `public-domain` / `CC-BY` / `CC-BY-SA` / `original`
   （作者原创声明），`front-matter` 缺 `license` / `source` 拒绝入库。
-- 不收：歌词、连载小说、教材、考试真题、未授权转载的现代作品
-  （`texts/deny-list.txt`）。
+- 不收：歌词/歌谱、连载小说/网络小说、教材/教辅、考试真题/模拟题、
+  未授权转载的现代作品（`texts/deny-list.txt`，D6 扩展版共 20 条）。
 - 合规扫描命中（`texts/compliance-words.txt`）即 CI 失败，进人工复核；
   误拦请在 PR 中说明，由维护者调整词表。
 - 投稿文本随 `texts-library`（`ott-instance`，static profile）进 manifest，
   三通道分发（Pages / jsDelivr / raw）；manifest 签名失效是预期的，
   维护者发布时统一重签（见上文“流程总览”）。
+
+## rights：声明来源与许可（D6，所有类型）
+
+每个源在 `adapter.json` 里声明源级 `rights`，`build` 时原样（归一化后）
+写进 manifest 的对应 source。字段：
+
+| 字段 | 规则 |
+|:---|:---|
+| `license` | 内容许可：`CC0` / `public-domain` / `CC-BY` / `CC-BY-SA` / `original` / `mixed` / `unknown`。规则/桥接源的内容许可由上游控制、无法确立时诚实填 `unknown`；社区文本库这类多许可聚合填 `mixed`。 |
+| `provenance` | 内容来源说明，≤ 200 字，如 `JokeAPI（v2.jokeapi.dev）；笑话版权归原作者`。 |
+| `status` | 治理状态：`active`（默认）/ `disputed`（权利争议中，客户端继续服务但显示警告）/ `taken-down`（客户端停用该源，源保留在 manifest 内备审计）。 |
+
+不声明时取默认值（`license: unknown`、`status: active`，`provenance`
+按源类型从上游地址派生）；脚手架页生成的包默认带
+`provenance: <API 主机>（公开 JSON API；内容版权归原作者）`。
+`status` 只能由维护者在下架流程中改（见根目录 `TAKEDOWN.md`），
+投稿人不要自行把新源标 `taken-down`。
+
+`rights` 是只读治理元数据：只做展示与停用门控，不参与信任判定，
+不替代 manifest 签名。协议定义见 open-typing-texts
+`spec/repo-manifest-spec.md` 的 Source-level rights 一节。
 
 ## instance（L0）
 

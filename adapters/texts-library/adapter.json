@@ -26,5 +26,10 @@
     "chinese",
     "poetry"
   ],
-  "type": "instance"
+  "type": "instance",
+  "rights": {
+    "license": "mixed",
+    "provenance": "本仓 texts/；每篇正文见 front-matter license",
+    "status": "active"
+  }
 }

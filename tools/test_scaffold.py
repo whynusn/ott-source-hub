@@ -84,8 +84,15 @@ def test_generated_package_matches_new_source_skeleton(tmp_path):
     adapter = json.loads(files["adapters/my-quotes/adapter.json"])
     rule = json.loads(files["adapters/my-quotes/code/rule.json"])
 
-    assert list(adapter) == list(ref_adapter)  # id/type/label/rule/tags/default_enabled
+    assert list(adapter) == list(ref_adapter)  # id/type/label/rule/tags/default_enabled/rights
     assert adapter["type"] == "rule" and adapter["rule"] == "code/rule.json"
+    # D6：脚手架生成的包默认带源级 rights（license unknown、status active、
+    # provenance 为 API 主机），与 new-source 骨架同形
+    assert adapter["rights"] == {
+        "license": "unknown",
+        "provenance": "api.example.com（公开 JSON API；内容版权归原作者）",
+        "status": "active",
+    }
     assert list(rule) == list(ref_rule)  # kind/request/extract/transform/permissions/rights
     assert rule["kind"] == "json-api"
     assert rule["request"]["method"] == "GET"

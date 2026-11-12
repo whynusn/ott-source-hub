@@ -37,6 +37,8 @@
 ott-source-hub/
 ├── hub.config.json            ← 仓库级元数据（名称/维护者/镜像/签名公钥/源顺序）
 ├── ott-repo.json              ← 主 manifest（构建产物：由 tools/hub.py 生成，勿手改）
+├── NOTICE                     ← 权利归属说明（各源 license/provenance、规则不等于内容）
+├── TAKEDOWN.md                ← 下架流程（源/文本下架、申诉、公示）
 ├── tools/
 │   └── hub.py                 ← 仓库工具（build/validate/verify/fixtures/sign/new-source，零依赖）
 ├── adapters/                  ← 适配器包目录（唯一事实来源，按源分包）

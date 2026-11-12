@@ -170,6 +170,56 @@ def load_json(path: Path):
         return json.load(f)
 
 
+# ------------------------------------------------------------- source rights ---
+# D6：源级 rights（license / provenance / status），见 ADR-008 与协议仓
+# repo-manifest-spec.md §Source-level rights。manifest 里每条 source 都带
+# rights；包里不声明时取默认值（license unknown、status active、
+# provenance 按源类型从上游地址派生）。rights 是只读治理元数据：只做
+# 展示与停用门控，不参与信任判定、不影响签名口径。
+
+RIGHTS_LICENSES = (
+    "CC0", "public-domain", "CC-BY", "CC-BY-SA", "original", "mixed", "unknown",
+)
+RIGHTS_STATUSES = ("active", "disputed", "taken-down")
+
+
+def normalize_source_rights(pkg: dict, default_provenance: str) -> dict:
+    """包的 rights 声明归一化为 manifest 形态；非法值抛 ValueError。
+
+    允许的键：license / provenance / status，外加 script 沿用的
+    min_api_level（保留在首位，与旧 manifest 的键序一致）。
+    """
+    raw = pkg.get("rights")
+    if raw is None:
+        raw = {}
+    if not isinstance(raw, dict):
+        raise ValueError(f"rights 必须是对象：{raw!r}")
+    extra = sorted(set(raw) - {"license", "provenance", "status", "min_api_level"})
+    if extra:
+        raise ValueError(f"rights 有未知字段 {extra}")
+    rights: dict = {}
+    if "min_api_level" in raw:
+        level = raw["min_api_level"]
+        if not isinstance(level, int) or isinstance(level, bool) or level < 1:
+            raise ValueError(f"rights.min_api_level 必须是 ≥1 的整数：{level!r}")
+        rights["min_api_level"] = level
+    license_ = raw.get("license", "unknown")
+    if license_ not in RIGHTS_LICENSES:
+        raise ValueError(f"rights.license {license_!r} 不在 {list(RIGHTS_LICENSES)}")
+    status = raw.get("status", "active")
+    if status not in RIGHTS_STATUSES:
+        raise ValueError(f"rights.status {status!r} 不在 {list(RIGHTS_STATUSES)}")
+    provenance = raw.get("provenance", default_provenance)
+    if not isinstance(provenance, str) or not provenance.strip():
+        raise ValueError("rights.provenance 必须是非空字符串")
+    if len(provenance) > 200:
+        raise ValueError(f"rights.provenance 超过 200 字（{len(provenance)}）")
+    rights["license"] = license_
+    rights["provenance"] = provenance
+    rights["status"] = status
+    return rights
+
+
 def dump_json(path: Path, obj) -> None:
     with open(path, "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, indent=2)
@@ -188,6 +238,7 @@ def build_source(root: Path, pkg_dir: Path, pkg: dict) -> dict:
     ptype = pkg["type"]
     if ptype == "rule":
         rule = load_json(pkg_dir / pkg.get("rule", "code/rule.json"))
+        default_prov = rule.get("request", {}).get("url") or pkg["id"]
         return {
             "type": "ott-rule",
             "rule_id": pkg["id"],
@@ -195,6 +246,7 @@ def build_source(root: Path, pkg_dir: Path, pkg: dict) -> dict:
             "rule": rule,
             "tags": pkg.get("tags", []),
             "default_enabled": pkg.get("default_enabled", True),
+            "rights": normalize_source_rights(pkg, default_prov),
         }
     if ptype == "bridge":
         return {
@@ -205,6 +257,7 @@ def build_source(root: Path, pkg_dir: Path, pkg: dict) -> dict:
             "requires_credentials": pkg.get("requires_credentials", False),
             "tags": pkg.get("tags", []),
             "default_enabled": pkg.get("default_enabled", True),
+            "rights": normalize_source_rights(pkg, pkg["endpoint"]),
         }
     if ptype == "script":
         script_path = pkg_dir / pkg.get("script", "code/script.py")
@@ -215,19 +268,24 @@ def build_source(root: Path, pkg_dir: Path, pkg: dict) -> dict:
             "label": pkg["label"],
             "checksum": f"sha256:{digest}",
             "permissions": pkg.get("permissions", {}),
-            "rights": pkg.get("rights", {}),
+            "rights": normalize_source_rights(pkg, pkg["script_url"]),
             "tags": pkg.get("tags", []),
             "default_enabled": pkg.get("default_enabled", True),
         }
     if ptype == "instance":
         # ott-repo schema 对 ott-instance 用 additionalProperties: false，
-        # 只允许 type / authority / label / endpoints / tags / default_enabled：
-        # 包里多余的键（包括旧的 instance_id）一律不进 manifest，否则 CI 的
+        # 只允许 type / authority / label / endpoints / tags / default_enabled /
+        # rights：包里多余的键（包括旧的 instance_id）一律不进 manifest，否则 CI 的
         # schema 校验失败。authority 即实例身份，不再另设 instance_id。
+        # rights 不直接照抄包声明：先归一化（非法值在 build 即报错），
+        # 未声明时 provenance 默认为 authority。
         entry = {"type": "ott-instance"}
         for key, value in pkg.items():
-            if key not in ("id", "type"):
+            if key not in ("id", "type", "rights"):
                 entry[key] = value
+        entry["rights"] = normalize_source_rights(
+            pkg, pkg.get("authority", pkg["id"])
+        )
         return entry
     raise SystemExit(f"未知 adapter 类型: {ptype}（{pkg_dir}）")
 
@@ -401,7 +459,11 @@ def cmd_texts(root: Path) -> int:
 def cmd_build(root: Path, check: bool) -> int:
     manifest_path = root / "ott-repo.json"
     existing = load_json(manifest_path) if manifest_path.exists() else None
-    manifest = build_manifest(root)
+    try:
+        manifest = build_manifest(root)
+    except ValueError as exc:
+        print(f"build 失败：{exc}", file=sys.stderr)
+        return 1
     cfg = load_json(root / "hub.config.json")
     signing = cfg.get("signing", {})
 
@@ -506,6 +568,11 @@ def cmd_validate(root: Path) -> int:
             continue
         if not pkg.get("label"):
             errors.append(f"{prefix}: 缺少 label")
+        # D6：源级 rights 形状校验（非法值在 validate 即拦下，不等 build）
+        try:
+            normalize_source_rights(pkg, pkg.get("id", ""))
+        except ValueError as exc:
+            errors.append(f"{prefix}: rights 非法：{exc}")
         if ptype == "rule":
             rule_path = pkg_dir / pkg.get("rule", "code/rule.json")
             if not rule_path.exists():
@@ -527,7 +594,7 @@ def cmd_validate(root: Path) -> int:
             # ott-instance 只允许 schema 白名单内的键（见 build_source 注释）
             allowed = {
                 "id", "type", "authority", "label", "endpoints", "tags",
-                "default_enabled",
+                "default_enabled", "rights",
             }
             extra = sorted(set(pkg) - allowed)
             if extra:
@@ -716,6 +783,7 @@ def cmd_new_source(root: Path, source_id: str, ptype: str) -> int:
         pkg = {
             "id": source_id, "type": "rule", "label": "TODO: 源名称",
             "rule": "code/rule.json", "tags": [], "default_enabled": True,
+            "rights": {"license": "unknown", "provenance": "TODO: 内容来源与许可说明", "status": "active"},
         }
         dump_json(pkg_dir / "code" / "rule.json", _RULE_SKELETON)
     elif ptype == "script":
@@ -723,7 +791,7 @@ def cmd_new_source(root: Path, source_id: str, ptype: str) -> int:
             "id": source_id, "type": "script", "label": "TODO: 源名称",
             "script": "code/script.py",
             "script_url": f"https://raw.githubusercontent.com/whynusn/ott-source-hub/main/adapters/{source_id}/code/script.py",
-            "permissions": {"network": []}, "rights": {"min_api_level": 2},
+            "permissions": {"network": []}, "rights": {"min_api_level": 2, "license": "unknown", "provenance": "TODO: 内容来源与许可说明", "status": "active"},
             "tags": [], "default_enabled": True,
         }
         (pkg_dir / "code" / "script.py").write_text(_SCRIPT_SKELETON, encoding="utf-8")
@@ -732,6 +800,7 @@ def cmd_new_source(root: Path, source_id: str, ptype: str) -> int:
             "id": source_id, "type": "bridge", "label": "TODO: 源名称",
             "bridge_kind": "generic-http", "endpoint": "https://example.com/api",
             "requires_credentials": False, "tags": [], "default_enabled": True,
+            "rights": {"license": "unknown", "provenance": "TODO: 内容来源与许可说明", "status": "active"},
         }
     else:
         print(f"new-source 暂不支持类型 {ptype}", file=sys.stderr)

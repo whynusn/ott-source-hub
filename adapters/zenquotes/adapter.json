@@ -10,7 +10,10 @@
     ]
   },
   "rights": {
-    "min_api_level": 2
+    "min_api_level": 2,
+    "license": "unknown",
+    "provenance": "ZenQuotes API（zenquotes.io）；名言版权归原作者，上游未声明许可",
+    "status": "active"
   },
   "tags": [
     "quotes",

@@ -444,6 +444,13 @@ function buildAdapterPackage(form) {
     rule: "code/rule.json",
     tags: tags,
     default_enabled: tos.defaultEnabled,
+    // D6 源级 rights：脚手架只能确定“来源是公开 JSON API、版权归原作者”，
+    // license 诚实填 unknown；status 默认 active；维护者可在 PR 中改写。
+    rights: {
+      license: "unknown",
+      provenance: host + "（公开 JSON API；内容版权归原作者）",
+      status: "active",
+    },
   };
 
   const transforms = ["trim"];

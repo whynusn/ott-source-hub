@@ -60,6 +60,9 @@ https://github.com/whynusn/ott-source-hub/new/main?filename=<路径>&value=<内�
 - 上游 ToS 状态未知 / 明确禁止的源不默认启用（灰名单），见设计文档 §5.1。
 - 测试抓取是浏览器直接请求用户填的 API：目标 API 不允许跨域（CORS）时
   会报错，这不影响生成包；页面会说明原因。
+- 生成包默认带源级 rights（D6）：`license: unknown`（脚手架无法确立内容许可，
+  诚实填 unknown）、`provenance: <API 主机>（公开 JSON API；内容版权归原作者）`、
+  `status: active`；维护者可在 PR 中改写（见 `docs/adding-a-source.md` 的 rights 一节）。
 
 ## 测试
 

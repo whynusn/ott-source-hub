@@ -7,5 +7,10 @@
     "joke",
     "english"
   ],
-  "default_enabled": true
+  "default_enabled": true,
+  "rights": {
+    "license": "unknown",
+    "provenance": "v2.jokeapi.dev（公开 JSON API；内容版权归原作者）",
+    "status": "active"
+  }
 }
