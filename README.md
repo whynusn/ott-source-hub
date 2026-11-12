@@ -99,3 +99,10 @@ typetype 全新安装会默认预置本仓库订阅（开箱即用）。
 
 - [typetype](https://github.com/whynusn/typetype) — 客户端
 - [open-typing-texts](https://github.com/whynusn/open-typing-texts) — OTT 协议规范与 schema
+
+## 社区联邦：注册表索引
+
+本仓之外还有哪些 hub？见 [`registry/`](registry/README.md)：一份静态的社区 hub 索引
+（`registry.json` + schema + 治理与下架流程），供客户端发现页只读展示。
+索引只做发现、不做信任——订阅任何 hub 仍要验该 hub 自己的签名并请用户确认。
+申请列入、背书与除名规则见 `registry/GOVERNANCE.md` 与 `registry/TAKEDOWN.md`。
