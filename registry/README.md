@@ -27,9 +27,23 @@
 
 ## 字段速览
 
-每个 hub 一条：`repo_id`（与该 hub manifest 里的 `repo_id` 一致）、`name`、`manifest_url`（必须是 https）、`pubkey_fingerprint`（该 hub 自己的 Ed25519 公钥，64 位 hex，客户端带外钉扎）、`mirrors`、`tags`、`status`（`active` / `suspended` / `unmaintained`）、`endorsements`（其他 hub 维护者的背书，D3-part1 已落验签：只计验签通过的，伪造背书不计入展示数）。
+每个 hub 一条：`repo_id`（与该 hub manifest 里的 `repo_id` 一致）、`name`、`manifest_url`（必须是 https）、`pubkey_fingerprint`（该 hub 自己的 Ed25519 公钥，64 位 hex，客户端带外钉扎）、`mirrors`、`tags`、`status`（`active` / `suspended` / `unmaintained`）、`endorsements`（其他 hub 维护者的背书，D3-part1 已落验签：只计验签通过的，伪造背书不计入展示数）、`ipfs_cid`（可选，见下）。
 
 `trust` 是注册表自身的签名：维护者在发布时用注册表私钥对“去掉 trust 字段后的规范字节”签名。`required: false` 表示当前索引未签名；签名后客户端校验，不通过则拒绝整份索引。
+
+## IPFS 第四镜像通道（ADR-010 落地：读取侧）
+
+`ipfs_cid` 是该 hub 仓库树的**目录 CID**（可选字段）：声明后，客户端在主地址、jsDelivr、前缀镜像、显式镜像全部失败时，经公开只读网关（ipfs.io / dweb.link / cf-ipfs.com）取 `https://<网关>/ipfs/<cid>/<仓内相对路径>`——manifest 刷新与条目拉取都走同一条降级链。网关不需要账号、不花钱；客户端只读、不 mint CID、不验证 pin 状态。
+
+发布侧（维护者操作，不在本仓自动做）：
+
+1. 本地装 kubo（`ipfs` 命令行），`ipfs init` 后 `ipfs add -r --cid-version=1 <仓库树目录>` 得到目录 CID（或对已发布的 tag 树 pin 一份快照）。
+2. 把 CID 固定下来：用 pinning 服务或自己的节点长期 pin 住——**没人 pin 的 CID 网关找不到内容**，写进注册表也没有意义，只会让客户端多几次注定失败的网关尝试。
+3. 把 CID 写进两处：本文件所属 hub 条目的 `ipfs_cid`，以及该 hub 自身 manifest（`ott-repo.json`）顶层的 `ipfs_cid`（客户端条目拉取读 manifest 的声明；注册表条目只用于发现与校验）。
+4. 每次仓库树内容变化（新 tag / 新内容）都要重新 pin 并更新 CID：CID 是内容哈希，树一变 CID 就变，旧 CID 只指向旧快照。
+5. 校验：`python tools/registry_check.py`（形状 + CID 合法性）；客户端侧 `registry_check` 与 typetype 的 `ott_sdk.normalize.is_valid_ipfs_cid` 同口径（CIDv0 / CIDv1 dag-pb 或 raw + sha2-256/512）。
+
+当前状态：示例索引尚未声明 `ipfs_cid`——本环境没有 kubo、没有可 pin 的节点，CID 由维护者在发布时按上列流程生成并写入（见 ADR-010）；客户端读取侧已就绪，字段缺失时行为与之前完全一致。
 
 ## 发布签名流程（D1-part2 落地）
 

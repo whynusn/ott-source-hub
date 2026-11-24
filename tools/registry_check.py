@@ -27,6 +27,86 @@ ROOT = Path(__file__).resolve().parent.parent
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 HEX128 = re.compile(r"^[0-9a-f]{128}$")
 
+_B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+_B32_CHARS = set("abcdefghijklmnopqrstuvwxyz234567")
+
+
+def _b58_decode(value: str) -> bytes | None:
+    """base58btc 解码；非法字符返回 None（前导 '1' 计零字节）。"""
+    number = 0
+    for ch in value:
+        digit = _B58_ALPHABET.find(ch)
+        if digit < 0:
+            return None
+        number = number * 58 + digit
+    pad = len(value) - len(value.lstrip("1"))
+    raw = number.to_bytes((number.bit_length() + 7) // 8, "big") if number else b""
+    return b"\x00" * pad + raw
+
+
+def _read_varint(data: bytes, offset: int) -> tuple[int, int] | None:
+    value = 0
+    shift = 0
+    while offset < len(data):
+        byte = data[offset]
+        offset += 1
+        value |= (byte & 0x7F) << shift
+        if not byte & 0x80:
+            return value, offset
+        shift += 7
+        if shift > 63:
+            return None
+    return None
+
+
+def _is_valid_ipfs_cid(cid: object) -> bool:
+    """校验 IPFS CID（CIDv0 / CIDv1），与 typetype 客户端
+    ``ott_sdk.normalize.is_valid_ipfs_cid`` 同口径（ADR-010）：CIDv0 为
+    46 字符 base58btc、解码后 34 字节 sha2-256 multihash；CIDv1 为
+    multibase base32（``b`` 开头）、首字节 ``0x01``、codec 仅 dag-pb /
+    raw、multihash 仅 sha2-256 / sha2-512 且长度一致、全长恰好耗尽。
+    """
+    import base64
+
+    if not isinstance(cid, str) or not cid:
+        return False
+    if cid.startswith("Qm") and len(cid) == 46:
+        raw = _b58_decode(cid)
+        return (
+            raw is not None and len(raw) == 34 and raw[0] == 0x12 and raw[1] == 0x20
+        )
+    if cid.startswith("baf"):
+        body = cid[1:]
+        if any(ch not in _B32_CHARS for ch in body):
+            return False
+        try:
+            raw = base64.b32decode(body + "=" * (-len(body) % 8), casefold=True)
+        except Exception:
+            return False
+        if not raw or raw[0] != 0x01:
+            return False
+        parsed = _read_varint(raw, 1)
+        if parsed is None:
+            return False
+        codec, offset = parsed
+        if codec not in (0x70, 0x55):
+            return False
+        parsed = _read_varint(raw, offset)
+        if parsed is None:
+            return False
+        mh_code, offset = parsed
+        if mh_code not in (0x12, 0x13):
+            return False
+        parsed = _read_varint(raw, offset)
+        if parsed is None:
+            return False
+        mh_len, offset = parsed
+        digest_ok = (mh_code == 0x12 and mh_len == 32) or (
+            mh_code == 0x13 and mh_len == 64
+        )
+        return digest_ok and offset + mh_len == len(raw)
+    return False
+
 REQUIRED_TOP = ("protocol", "version", "type", "registry_id", "name", "updated_at", "hubs")
 REQUIRED_HUB = ("repo_id", "name", "manifest_url", "pubkey_fingerprint", "status")
 STATUSES = ("active", "suspended", "unmaintained")
@@ -54,6 +134,10 @@ def _check_hub(hub: object, index: int, problems: list[str]) -> None:
     for mirror in hub.get("mirrors", []) if isinstance(hub.get("mirrors", []), list) else []:
         if not _is_https_url(mirror):
             problems.append(f"hubs[{index}] ({hub.get('repo_id', '?')}): mirror must be an https URL: {mirror!r}")
+    # ADR-010：ipfs_cid 可选；一旦声明必须是合法 CID（目录 CID，见
+    # registry/README.md）；坏值拒绝整份索引，与 mirrors 口径一致。
+    if "ipfs_cid" in hub and not _is_valid_ipfs_cid(hub.get("ipfs_cid")):
+        problems.append(f"hubs[{index}] ({hub.get('repo_id', '?')}): ipfs_cid is not a valid IPFS CID")
     for j, end in enumerate(hub.get("endorsements", []) if isinstance(hub.get("endorsements", []), list) else []):
         if not isinstance(end, dict) or "endorser_repo_id" not in end or "signature" not in end:
             problems.append(f"hubs[{index}] endorsements[{j}]: needs endorser_repo_id and signature")
