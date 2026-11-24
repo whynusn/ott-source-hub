@@ -20,3 +20,4 @@
 | 008 | [D6-part1 源级 rights 扩展 + 治理法律收口（hub 侧）](./008-d6-part1-rights-governance.md) | 2026-11-13 | accepted |
 | 009 | [L0 Issue 模板 + 源认领登记 + rights.status unmaintained](./009-l0-issue-templates-claims.md) | 2026-11-24 | accepted |
 | 010 | [IPFS 作为第四镜像通道（注册表侧：可选 ipfs_cid）](./010-ipfs-fourth-mirror-channel.md) | 2026-11-24 | accepted |
+| 011 | [认领中间态进注册表（claims 发布 + unmaintained 共存）](./011-claims-in-registry.md) | 2026-11-24 | accepted |

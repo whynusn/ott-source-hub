@@ -1,8 +1,10 @@
 """ADR-009 门禁：源认领登记 claims.json + rights.status unmaintained。
 
 覆盖：种子 claims.json 通过；非法认领（未知源、重复、坏 handle、坏日期、
-未来日期、unmaintained 源仍有认领、缺文件、错 version、未知字段）全被
-validate_claims 拦下；normalize_source_rights 接受 unmaintained。
+未来日期、缺文件、错 version、未知字段）全被 validate_claims 拦下；
+normalize_source_rights 接受 unmaintained。
+ADR-011：认领与 unmaintained 共存是中间态（有人接手、状态待改回），不再
+拒绝——test_unmaintained_source_claim_is_intermediate_state 锁死。
 
 运行：``PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 <typetype 的 .venv>/bin/python
 -m pytest tools/test_claims.py``（与本仓其他 tools 测试一致）。
@@ -101,11 +103,16 @@ def test_future_since_rejected(tmp_path):
     assert any("晚于今天" in e for e in errors)
 
 
-def test_unmaintained_source_must_not_be_claimed(tmp_path):
+def test_unmaintained_source_claim_is_intermediate_state(tmp_path):
+    """ADR-011：认领与 unmaintained 共存是中间态，不再拒绝。
+
+    有人认领但 manifest 状态还没改回 active——认领即“有人接手”的信号，
+    注册表把它发给客户端，客户端改显示“已认领”。旧规则（须先删认领）
+    让中间态根本记不下来，已废止。
+    """
     statuses = dict(ALL_ACTIVE, hitokoto="unmaintained")
     _write_claims(tmp_path, _claims_doc([_one_claim()]))
-    errors = hub.validate_claims(tmp_path, statuses)
-    assert any("unmaintained" in e and "认领须先移除" in e for e in errors)
+    assert hub.validate_claims(tmp_path, statuses) == []
 
 
 def test_wrong_version_rejected(tmp_path):

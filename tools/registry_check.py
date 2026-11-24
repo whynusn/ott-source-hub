@@ -3,7 +3,9 @@
 
 Zero-dependency, offline. Checks structure, required fields, formats
 (https URLs, 64-hex pubkey fingerprints, 128-hex signatures), the status
-enum, and duplicate repo_id values. With ``--verify`` it also
+enum, duplicate repo_id values, and the optional top-level ``claims``
+(ADR-011: (repo_id, source_id, claimed_by, since) — the claim
+intermediate-state channel). With ``--verify`` it also
 crypto-verifies ``trust.signature`` against ``trust.pubkey`` over the
 canonical bytes (trust object removed) — the publish-time check; without
 it, a present signature is only shape-checked.
@@ -145,6 +147,69 @@ def _check_hub(hub: object, index: int, problems: list[str]) -> None:
             problems.append(f"hubs[{index}] endorsements[{j}]: signature must be 128 lowercase hex chars")
 
 
+_CLAIM_HANDLE_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$")
+_CLAIM_KEYS = {"repo_id", "source_id", "claimed_by", "since"}
+
+
+def _check_claims(data: dict, repo_ids: set[str], problems: list[str]) -> None:
+    """校验顶层 claims（ADR-011：认领中间态发布通道）。
+
+    claims 缺失 = 该注册表不发布认领（合法，旧索引保持兼容）；一旦出现就
+    全量校验：形状（四字段齐全、无多余键）、claimed_by 为合法 GitHub
+    handle、since 为合法 YYYY-MM-DD 日期、repo_id 必须是已列 hub、同一
+    (repo_id, source_id) 只许一条。口径与 hub 仓 claims.json 的
+    validate_claims 一致（不含“认领须先移除”旧规则，ADR-011 已废止）。
+    """
+    from datetime import date
+
+    claims = data.get("claims")
+    if claims is None:
+        return
+    if not isinstance(claims, list):
+        problems.append("claims must be a list")
+        return
+    seen: set[tuple[str, str]] = set()
+    for i, claim in enumerate(claims):
+        prefix = f"claims[{i}]"
+        if not isinstance(claim, dict):
+            problems.append(f"{prefix}: not an object")
+            continue
+        extra = sorted(set(claim) - _CLAIM_KEYS)
+        if extra:
+            problems.append(f"{prefix}: unknown fields {extra}")
+        missing = sorted(_CLAIM_KEYS - set(claim))
+        if missing:
+            problems.append(f"{prefix}: missing fields {missing}")
+            continue
+        repo_id = claim.get("repo_id")
+        source_id = claim.get("source_id")
+        if not isinstance(repo_id, str) or not repo_id:
+            problems.append(f"{prefix}: repo_id must be a non-empty string")
+        elif repo_id not in repo_ids:
+            problems.append(f"{prefix}: repo_id {repo_id!r} is not a listed hub")
+        if not isinstance(source_id, str) or not source_id:
+            problems.append(f"{prefix}: source_id must be a non-empty string")
+        if isinstance(repo_id, str) and isinstance(source_id, str):
+            key = (repo_id, source_id)
+            if key in seen:
+                problems.append(f"{prefix}: duplicate claim for {key}")
+            seen.add(key)
+        handle = claim.get("claimed_by")
+        if not isinstance(handle, str) or not _CLAIM_HANDLE_RE.match(handle):
+            problems.append(f"{prefix}: claimed_by {handle!r} is not a valid GitHub handle")
+        since = claim.get("since")
+        if not isinstance(since, str):
+            problems.append(f"{prefix}: since must be a YYYY-MM-DD string")
+        else:
+            try:
+                parsed = date.fromisoformat(since)
+            except ValueError:
+                problems.append(f"{prefix}: since {since!r} is not a valid date")
+            else:
+                if since != parsed.isoformat():
+                    problems.append(f"{prefix}: since must be YYYY-MM-DD: {since!r}")
+
+
 def validate_registry(data: object) -> list[str]:
     """Return a list of problems; empty means valid."""
     problems: list[str] = []
@@ -171,6 +236,8 @@ def validate_registry(data: object) -> list[str]:
             if repo_id in seen:
                 problems.append(f"hubs[{i}]: duplicate repo_id {repo_id!r}")
             seen.add(repo_id)
+    # ADR-011：顶层 claims（认领中间态发布通道）。
+    _check_claims(data, seen, problems)
     trust = data.get("trust")
     if isinstance(trust, dict):
         pubkey = trust.get("pubkey")
@@ -267,7 +334,9 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         notes.append("signature valid")
     suffix = f", {', '.join(notes)}" if notes else ""
-    print(f"registry OK: {len(data['hubs'])} hub(s){suffix}")
+    claims = data.get("claims") if isinstance(data, dict) else None
+    claim_suffix = f", {len(claims)} claim(s)" if isinstance(claims, list) else ""
+    print(f"registry OK: {len(data['hubs'])} hub(s){claim_suffix}{suffix}")
     return 0
 
 

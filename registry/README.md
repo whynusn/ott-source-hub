@@ -45,6 +45,22 @@
 
 当前状态：示例索引尚未声明 `ipfs_cid`——本环境没有 kubo、没有可 pin 的节点，CID 由维护者在发布时按上列流程生成并写入（见 ADR-010）；客户端读取侧已就绪，字段缺失时行为与之前完全一致。
 
+## 源认领发布（ADR-011 落地：认领中间态）
+
+顶层 `claims` 是仓根 `claims.json` 在注册表里的再发布，每条
+`{repo_id, source_id, claimed_by, since}`（`note` 是内部备注，不进
+注册表）。`source_id` 是 manifest 每条源带的 hub 内稳定 id（hub
+`build` 从 adapter 包 id 盖章；rule 源与 `rule_id` 同值）。客户端拿
+到 claims 才能显示认领中间态：源被认领、但 manifest 的
+`rights.status` 还没从 `unmaintained` 改回 `active` 时，客户端显示
+“已认领”而不是“无人维护”。
+
+单一事实源仍是 `claims.json`：`python tools/hub.py build` 从它导出
+`claims` 写进本文件；`validate` 与 `build --check` 比对两者，漂移即
+报错。认领的增删改只改 `claims.json`，不要手改本文件的 `claims`。
+`registry_check.py` 另校验 claims 形状（handle / 日期合法、
+`repo_id` 必须是已列 hub、同一 `(repo_id, source_id)` 只许一条）。
+
 ## 发布签名流程（D1-part2 落地）
 
 1. 维护者本地（或 CI 受保护环境）持有注册表私钥种子文件（32 字节 raw 或 hex，与 `tools/hub.py sign` 同一约定）；种子文件**绝不进仓**。

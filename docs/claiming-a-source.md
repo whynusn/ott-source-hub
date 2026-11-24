@@ -34,8 +34,9 @@
 
 - **源被标记 `unmaintained`**：长期无人认领且上游已失效的源，维护者会把
   它的 `rights.status` 改成 `unmaintained`（继续服务、降级展示，不删除）。
-  标记的同时认领即失效——`validate` 会拒绝“已标记 unmaintained 的源仍有
-  认领”，所以标记 unmaintained 的 PR 必须同时删掉这条认领。
+  认领与 `unmaintained` 共存是**认领中间态**（ADR-011）：有人接手、状态
+  待改回——认领不用删，注册表会把它发给客户端，客户端显示“已认领”而不
+  是“无人维护”，直到维护者把状态改回 `active`。
 - **认领人长期失联**：认领超过 12 个月没有任何动静（无提交、无 Issue 回复），
   维护者可在 Issue 里公示 7 天后移除认领，源回到无人认领状态。
 - **自己不想管了**：提一个 PR 删掉自己的认领条目即可，不用说明理由。
@@ -49,5 +50,8 @@
 ## 相关文件
 
 - `claims.json`：认领登记（机器可读，`validate` 强制校验）。
+- `registry/registry.json` 的 `claims`：认领的注册表再发布（ADR-011，认
+  领中间态通道）——由 `hub.py build` 从 `claims.json` 导出，不要手改；
+  `validate` / `build --check` 比对两者是否同步。
 - `registry/GOVERNANCE.md`：角色、决策流程、除名与恢复。
 - `.github/ISSUE_TEMPLATE/`：L0 建议模板（文本想要 / 做源想要）与举报模板。

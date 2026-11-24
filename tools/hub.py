@@ -246,6 +246,9 @@ def build_source(root: Path, pkg_dir: Path, pkg: dict) -> dict:
         return {
             "type": "ott-rule",
             "rule_id": pkg["id"],
+            # ADR-465：hub 内源稳定 id（认领键）；rule_id 同值，source_id
+            # 是四类源统一的认领匹配键，客户端据此对注册表 claims。
+            "source_id": pkg["id"],
             "label": pkg["label"],
             "rule": rule,
             "tags": pkg.get("tags", []),
@@ -257,6 +260,8 @@ def build_source(root: Path, pkg_dir: Path, pkg: dict) -> dict:
             "type": "ott-bridge",
             "bridge_kind": pkg["bridge_kind"],
             "endpoint": pkg["endpoint"],
+            # ADR-465：hub 内源稳定 id（认领键；bridge 源无其他 id）。
+            "source_id": pkg["id"],
             "label": pkg["label"],
             "requires_credentials": pkg.get("requires_credentials", False),
             "tags": pkg.get("tags", []),
@@ -269,6 +274,8 @@ def build_source(root: Path, pkg_dir: Path, pkg: dict) -> dict:
         return {
             "type": "ott-script",
             "url": pkg["script_url"],
+            # ADR-465：hub 内源稳定 id（认领键；script 源无其他 id）。
+            "source_id": pkg["id"],
             "label": pkg["label"],
             "checksum": f"sha256:{digest}",
             "permissions": pkg.get("permissions", {}),
@@ -279,14 +286,18 @@ def build_source(root: Path, pkg_dir: Path, pkg: dict) -> dict:
     if ptype == "instance":
         # ott-repo schema 对 ott-instance 用 additionalProperties: false，
         # 只允许 type / authority / label / endpoints / tags / default_enabled /
-        # rights：包里多余的键（包括旧的 instance_id）一律不进 manifest，否则 CI 的
-        # schema 校验失败。authority 即实例身份，不再另设 instance_id。
+        # rights / source_id（ADR-465 加 source_id 作认领键）：包里多余的键
+        # （包括旧的 instance_id）一律不进 manifest，否则 CI 的 schema 校验
+        # 失败。authority 即实例身份，不再另设 instance_id。
         # rights 不直接照抄包声明：先归一化（非法值在 build 即报错），
         # 未声明时 provenance 默认为 authority。
         entry = {"type": "ott-instance"}
         for key, value in pkg.items():
             if key not in ("id", "type", "rights"):
                 entry[key] = value
+        # ADR-465：hub 内源稳定 id（认领键；instance 的 authority 不是
+        # 包 id，认领登记用的就是包 id，如 texts-library）。
+        entry["source_id"] = pkg["id"]
         entry["rights"] = normalize_source_rights(
             pkg, pkg.get("authority", pkg["id"])
         )
@@ -521,11 +532,14 @@ def cmd_build(root: Path, check: bool) -> int:
         stale = _stale_texts_profile_files(root, set(profile_files))
         for rel in stale:
             problems.append(f"texts 残留旧生成文件 {rel} — 请运行 build 清理并提交")
+        # ADR-011：注册表 claims 须与 claims.json 同步（认领中间态发布通道）。
+        problems.extend(check_registry_claims_sync(root, manifest["repo_id"]))
         if problems:
             for p in problems:
                 print(f"build --check 失败：{p}")
             return 1
         print("build --check OK：ott-repo.json 与 texts/ 静态 profile 均与源文件一致")
+        print("build --check OK：registry/registry.json 的 claims 与 claims.json 同步")
         return 0
     dump_json(manifest_path, ordered)
     print(f"已生成 ott-repo.json：{len(ordered['sources'])} 个源")
@@ -543,6 +557,12 @@ def cmd_build(root: Path, check: bool) -> int:
             if child.is_dir() and not any(child.iterdir()):
                 child.rmdir()
     print(f"已生成 texts/ 静态 profile：{len(profile_files)} 个文件")
+    # ADR-011：认领登记同步进注册表（认领中间态发布通道；note 不进注册表）。
+    synced = sync_registry_claims(root, manifest["repo_id"])
+    if synced < 0:
+        print("registry/registry.json 无法写入认领 — 请检查文件", file=sys.stderr)
+        return 1
+    print(f"已同步 registry/registry.json 的 claims：{synced} 条认领")
     return 0
 
 
@@ -552,8 +572,11 @@ def cmd_build(root: Path, check: bool) -> int:
 # 每条认领：{source_id, claimed_by (GitHub handle), since (YYYY-MM-DD),
 # 可选 note}。认领不是权限：不改合并/签名权，只回答“这个源有人管吗”。
 # 规则：source_id 必须存在；一源一人（重复认领拒绝）；claimed_by 须为合法
-# GitHub handle；since 须为合法日期且不晚于今天；rights.status 为
-# unmaintained 的源不得有认领（标记无人维护时认领即失效，须先删认领）。
+# GitHub handle；since 须为合法日期且不晚于今天。
+# ADR-011（中间态）：认领与 rights.status=unmaintained 可以共存——有人认领
+# 但 manifest 状态还没改回 active，正是认领中间态；注册表把这条认领发给
+# 客户端，客户端改显示“已认领”而不是“无人维护”。旧规则（unmaintained 的
+# 源不得有认领）已废止：它让中间态根本记不下来。
 
 _CLAIM_HANDLE_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$")
 _CLAIM_KEYS = {"source_id", "claimed_by", "since", "note"}
@@ -619,9 +642,106 @@ def validate_claims(root: Path, adapter_statuses: dict) -> list:
         note = claim.get("note")
         if note is not None and (not isinstance(note, str) or len(note) > 200):
             errors.append(f"{prefix}：note 须为 ≤200 字的字符串")
-        if adapter_statuses.get(sid) == "unmaintained":
-            errors.append(f"{prefix}：{sid!r} 已标记 unmaintained，认领须先移除")
+        # ADR-011：认领与 unmaintained 共存是中间态（有人接手、状态待改
+        # 回），不再拒绝；客户端据注册表 claims 改显示“已认领”。
     return errors
+
+
+# ------------------------------------------- registry claims (ADR-011) ---
+# 认领中间态的发布通道：claims.json 只在 hub 仓内，客户端读不到；注册表
+# 索引（registry/registry.json）是客户端唯一能读到的治理发布物，因此
+# claims 在此以 (repo_id, source_id, claimed_by, since) 的形式再发布一
+# 份。单一事实源仍是 claims.json：build 从它导出，validate / build
+# --check 比对两者，漂移即报错。note 是内部备注，不进注册表。
+# 注册表文件保持现有紧凑排序格式（sort_keys + 无空格分隔 + 无尾换行），
+# 与 registry_endorse / registry_sign 的写入口径一致，不用 hub.dump_json
+#（indent=2 会整文件重排）。
+
+_REGISTRY_CLAIM_KEYS = ("repo_id", "source_id", "claimed_by", "since")
+
+
+def registry_claims_entries(root: Path, repo_id: str) -> list[dict]:
+    """从 claims.json 导出注册表 claims 条目（按 claims.json 顺序）。"""
+    try:
+        data = load_json(root / "claims.json")
+    except (ValueError, OSError):
+        return []
+    claims = data.get("claims") if isinstance(data, dict) else None
+    if not isinstance(claims, list):
+        return []
+    entries = []
+    for claim in claims:
+        if not isinstance(claim, dict):
+            continue
+        sid = claim.get("source_id")
+        by = claim.get("claimed_by")
+        since = claim.get("since")
+        if not all(isinstance(v, str) and v for v in (sid, by, since)):
+            continue
+        entries.append(
+            {
+                "repo_id": repo_id,
+                "source_id": sid,
+                "claimed_by": by,
+                "since": since,
+            }
+        )
+    return entries
+
+
+def _dump_registry_json(path: Path, data: dict) -> None:
+    path.write_text(
+        json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
+
+
+def check_registry_claims_sync(root: Path, repo_id: str) -> list[str]:
+    """注册表 claims 是否与 claims.json 同步；返回问题列表（空表 = 同步）。"""
+    registry_path = root / "registry" / "registry.json"
+    if not registry_path.exists():
+        return ["registry/registry.json 缺失，无法发布认领"]
+    try:
+        registry = load_json(registry_path)
+    except (ValueError, OSError) as exc:
+        return [f"registry/registry.json 解析失败：{exc}"]
+    if not isinstance(registry, dict):
+        return ["registry/registry.json 必须是对象"]
+    expected = registry_claims_entries(root, repo_id)
+    actual = registry.get("claims")
+    if actual is None:
+        return ["registry/registry.json 缺少 claims（与 claims.json 不同步）— 请运行 build"]
+    if not isinstance(actual, list):
+        return ["registry/registry.json 的 claims 必须是列表"]
+    key = lambda c: (  # noqa: E731
+        str(c.get("repo_id", "")),
+        str(c.get("source_id", "")),
+    )
+    if sorted(actual, key=key) != sorted(expected, key=key):
+        return [
+            "registry/registry.json 的 claims 与 claims.json 不同步"
+            f"（注册表 {len(actual)} 条，认领登记 {len(expected)} 条）— 请运行 build"
+        ]
+    return []
+
+
+def sync_registry_claims(root: Path, repo_id: str) -> int:
+    """把 claims.json 的认领同步进 registry/registry.json 的 claims。
+
+    返回写入的条目数；注册表文件缺失/非法时返回 -1（调用方报错）。
+    只改 claims 一个键，其余内容与文件格式原样保留。
+    """
+    registry_path = root / "registry" / "registry.json"
+    try:
+        registry = load_json(registry_path)
+    except (ValueError, OSError):
+        return -1
+    if not isinstance(registry, dict):
+        return -1
+    registry["claims"] = registry_claims_entries(root, repo_id)
+    _dump_registry_json(registry_path, registry)
+    return len(registry["claims"])
+
 
 
 def cmd_validate(root: Path) -> int:
@@ -699,12 +819,18 @@ def cmd_validate(root: Path) -> int:
                     ):
                         errors.append(f"{prefix}: endpoint priority 须为 ≥1 的整数")
         print(f"validate OK: {prefix} ({ptype})")
-    # ADR-009：源认领登记与 rights.status 交叉校验（认领的源不得是 unmaintained）
+    # ADR-009：源认领登记与 rights.status 交叉校验（ADR-011 起，认领与
+    # unmaintained 共存是中间态，不再拒绝；见 validate_claims）。
     claim_errors = validate_claims(root, adapter_statuses)
     errors.extend(claim_errors)
     if not claim_errors:
         claims = load_json(root / "claims.json").get("claims", [])
         print(f"validate OK: claims.json（{len(claims)} 条认领）")
+    # ADR-011：注册表 claims 须与 claims.json 同步（认领中间态发布通道）。
+    sync_errors = check_registry_claims_sync(root, cfg.get("repo_id", ""))
+    errors.extend(sync_errors)
+    if not sync_errors:
+        print("validate OK: registry/registry.json 的 claims 与 claims.json 同步")
     if errors:
         for e in errors:
             print(f"错误：{e}", file=sys.stderr)

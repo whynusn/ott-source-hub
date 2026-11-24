@@ -107,7 +107,9 @@ def test_revision_changes_when_body_changes(tmp_path):
 
 def test_build_check_detects_stale_and_prunes(tmp_path):
     # 用最小根目录跑完整 build：复制 adapters / config / manifest / texts
-    for name in ("adapters", "hub.config.json", "ott-repo.json"):
+    # / claims / registry（ADR-011 起 build 同步注册表 claims，缺 registry
+    # 或 claims.json 的根不是完整根）。
+    for name in ("adapters", "hub.config.json", "ott-repo.json", "claims.json", "registry"):
         src = ROOT / name
         dst = tmp_path / name
         if src.is_dir():
@@ -148,7 +150,9 @@ def test_manifest_instance_entry_has_no_instance_id():
     assert set(entry) == {
         "type", "authority", "label", "endpoints", "tags", "default_enabled",
         "rights",  # D6：源级 rights（license/provenance/status）进 manifest
+        "source_id",  # ADR-465：hub 内源稳定 id（认领键；与 authority 不同）
     }
+    assert entry["source_id"] == "texts-library"
     assert entry["authority"] == "texts.ott-source-hub"
     assert [e["priority"] for e in entry["endpoints"]] == [1, 2, 3]
     assert all(e["profile"] == "static" for e in entry["endpoints"])

@@ -77,3 +77,78 @@ def test_shipped_registry_still_valid():
     with_cid = copy.deepcopy(shipped)
     with_cid["hubs"][0]["ipfs_cid"] = CID_V1
     assert registry_check.validate_registry(with_cid) == []
+    # ADR-011： shipped registry 含 6 条认领（与 claims.json 同步）。
+    assert isinstance(shipped.get("claims"), list) and len(shipped["claims"]) == 6
+    assert {c["repo_id"] for c in shipped["claims"]} == {
+        shipped["hubs"][0]["repo_id"]
+    }
+
+
+# ---- ADR-011: top-level claims（认领中间态发布通道） ----
+
+
+def _claim(**overrides) -> dict:
+    claim = {
+        "repo_id": "io.example.hub-a",
+        "source_id": "hitokoto",
+        "claimed_by": "whynusn",
+        "since": "2026-11-24",
+    }
+    claim.update(overrides)
+    return claim
+
+
+def _index_with_claims(claims) -> dict:
+    index = _index()
+    index["claims"] = claims
+    return index
+
+
+def test_valid_claims_pass():
+    assert registry_check.validate_registry(_index_with_claims([_claim()])) == []
+    assert registry_check.validate_registry(
+        _index_with_claims([_claim(), _claim(source_id="jisubei")])
+    ) == []
+    # claims 缺失 = 不发布认领（旧索引兼容）。
+    assert registry_check.validate_registry(_index()) == []
+
+
+def test_claim_bad_handle_rejected():
+    for bad in ("-leading-dash", "has space", "a" * 40, ""):
+        problems = registry_check.validate_registry(
+            _index_with_claims([_claim(claimed_by=bad)])
+        )
+        assert any("claimed_by" in p for p in problems), bad
+
+
+def test_claim_bad_since_rejected():
+    for bad in ("2026-13-01", "2026-02-30", "24/11/2026", 20261124):
+        problems = registry_check.validate_registry(
+            _index_with_claims([_claim(since=bad)])
+        )
+        assert any("since" in p for p in problems), bad
+
+
+def test_claim_unknown_repo_rejected():
+    problems = registry_check.validate_registry(
+        _index_with_claims([_claim(repo_id="io.example.no-such-hub")])
+    )
+    assert any("not a listed hub" in p for p in problems)
+
+
+def test_claim_duplicate_rejected():
+    problems = registry_check.validate_registry(
+        _index_with_claims([_claim(), _claim(claimed_by="someone-else")])
+    )
+    assert any("duplicate claim" in p for p in problems)
+
+
+def test_claim_missing_or_unknown_field_rejected():
+    missing = _claim()
+    del missing["since"]
+    problems = registry_check.validate_registry(_index_with_claims([missing]))
+    assert any("missing fields" in p for p in problems)
+    problems = registry_check.validate_registry(
+        _index_with_claims([_claim(note="internal note")])
+    )
+    assert any("unknown fields" in p for p in problems)
