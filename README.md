@@ -37,6 +37,10 @@
 ott-source-hub/
 ├── hub.config.json            ← 仓库级元数据（名称/维护者/镜像/签名公钥/源顺序）
 ├── ott-repo.json              ← 主 manifest（构建产物：由 tools/hub.py 生成，勿手改）
+├── claims.json                ← 源认领登记（机器可读，validate 强制校验，见 docs/claiming-a-source.md）
+├── .github/
+│   ├── workflows/ci.yml       ← CI（validate / texts / build --check / verify / fixtures + schema）
+│   └── ISSUE_TEMPLATE/        ← L0 建议模板（文本想要 / 做源想要）与举报模板
 ├── NOTICE                     ← 权利归属说明（各源 license/provenance、规则不等于内容）
 ├── TAKEDOWN.md                ← 下架流程（源/文本下架、申诉、公示）
 ├── tools/
@@ -50,6 +54,7 @@ ott-source-hub/
 │       └── fixtures/          ← mock 响应 + 期望输出
 ├── docs/
 │   ├── adding-a-source.md     ← 贡献指南：如何添加新源
+│   ├── claiming-a-source.md   ← 认领指南：如何认领一个源、认领何时失效
 │   ├── scaffold/              ← L2 脚手架页（GitHub Pages 纯静态页，表单 → adapter 包 → 一键开 PR）
 │   │   ├── index.html         ← 页面（无外部资源）
 │   │   ├── scaffold.js        ← 纯逻辑（浏览器 + node 共用，tools/test_scaffold.py 门禁）

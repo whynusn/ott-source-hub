@@ -23,9 +23,10 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import re
 import sys
 import types
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 try:
@@ -180,7 +181,10 @@ def load_json(path: Path):
 RIGHTS_LICENSES = (
     "CC0", "public-domain", "CC-BY", "CC-BY-SA", "original", "mixed", "unknown",
 )
-RIGHTS_STATUSES = ("active", "disputed", "taken-down")
+# ADR-009：unmaintained = 无人认领的源（claims.json 里无认领记录）。
+# 语义见协议仓 repo-manifest-spec.md：继续服务、降级展示；旧客户端把未知
+# 状态归一为 active，本值发出后旧客户端仍可正常服务，不中断。
+RIGHTS_STATUSES = ("active", "disputed", "taken-down", "unmaintained")
 
 
 def normalize_source_rights(pkg: dict, default_provenance: str) -> dict:
@@ -542,6 +546,84 @@ def cmd_build(root: Path, check: bool) -> int:
     return 0
 
 
+# ------------------------------------------------------------- source claims ---
+# ADR-009：源认领登记（claims.json，机器可读的认领制）。设计见
+# docs/claiming-a-source.md 与 registry/GOVERNANCE.md §源认领。
+# 每条认领：{source_id, claimed_by (GitHub handle), since (YYYY-MM-DD),
+# 可选 note}。认领不是权限：不改合并/签名权，只回答“这个源有人管吗”。
+# 规则：source_id 必须存在；一源一人（重复认领拒绝）；claimed_by 须为合法
+# GitHub handle；since 须为合法日期且不晚于今天；rights.status 为
+# unmaintained 的源不得有认领（标记无人维护时认领即失效，须先删认领）。
+
+_CLAIM_HANDLE_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$")
+_CLAIM_KEYS = {"source_id", "claimed_by", "since", "note"}
+
+
+def validate_claims(root: Path, adapter_statuses: dict) -> list:
+    """校验 claims.json，返回错误列表（空表 = 通过）。"""
+    errors = []
+    claims_path = root / "claims.json"
+    if not claims_path.exists():
+        return ["缺少 claims.json（源认领登记，见 docs/claiming-a-source.md）"]
+    try:
+        data = load_json(claims_path)
+    except (ValueError, OSError) as exc:
+        return [f"claims.json 解析失败：{exc}"]
+    if not isinstance(data, dict):
+        return ["claims.json 必须是对象"]
+    extra = sorted(set(data) - {"version", "claims"})
+    if extra:
+        errors.append(f"claims.json 有未知顶层字段 {extra}")
+    if data.get("version") != 1:
+        errors.append(f"claims.json 的 version 必须是 1：{data.get('version')!r}")
+    claims = data.get("claims")
+    if not isinstance(claims, list):
+        errors.append("claims.json 缺少 claims 列表" if claims is None else "claims.json 的 claims 必须是列表")
+        return errors
+    today = date.today().isoformat()
+    seen = set()
+    for i, claim in enumerate(claims):
+        prefix = f"claims.json[{i}]"
+        if not isinstance(claim, dict):
+            errors.append(f"{prefix} 必须是对象")
+            continue
+        extra = sorted(set(claim) - _CLAIM_KEYS)
+        if extra:
+            errors.append(f"{prefix} 有未知字段 {extra}")
+        sid = claim.get("source_id")
+        if not isinstance(sid, str) or not sid:
+            errors.append(f"{prefix} 缺少 source_id")
+            continue
+        if sid in seen:
+            errors.append(f"{prefix}：{sid!r} 已被认领（一源只许一条认领）")
+        seen.add(sid)
+        if sid not in adapter_statuses:
+            errors.append(f"{prefix}：{sid!r} 不是现存源 id")
+            continue
+        handle = claim.get("claimed_by")
+        if not isinstance(handle, str) or not _CLAIM_HANDLE_RE.match(handle):
+            errors.append(f"{prefix}：claimed_by {handle!r} 不是合法 GitHub handle")
+        since = claim.get("since")
+        if not isinstance(since, str):
+            errors.append(f"{prefix} 缺少 since（YYYY-MM-DD）")
+        else:
+            try:
+                parsed = date.fromisoformat(since)
+            except ValueError:
+                errors.append(f"{prefix}：since {since!r} 不是合法日期")
+            else:
+                if since != parsed.isoformat():
+                    errors.append(f"{prefix}：since 须写 YYYY-MM-DD：{since!r}")
+                elif since > today:
+                    errors.append(f"{prefix}：since {since!r} 晚于今天")
+        note = claim.get("note")
+        if note is not None and (not isinstance(note, str) or len(note) > 200):
+            errors.append(f"{prefix}：note 须为 ≤200 字的字符串")
+        if adapter_statuses.get(sid) == "unmaintained":
+            errors.append(f"{prefix}：{sid!r} 已标记 unmaintained，认领须先移除")
+    return errors
+
+
 def cmd_validate(root: Path) -> int:
     errors = []
     cfg_path = root / "hub.config.json"
@@ -554,6 +636,7 @@ def cmd_validate(root: Path) -> int:
         errors.append("hub.config.json: signing.pubkey 必须是 64 位 hex")
 
     seen = set()
+    adapter_statuses = {}
     for pkg_dir, pkg in iter_adapters(root):
         sid = pkg.get("id")
         prefix = f"adapters/{pkg_dir.name}"
@@ -570,7 +653,8 @@ def cmd_validate(root: Path) -> int:
             errors.append(f"{prefix}: 缺少 label")
         # D6：源级 rights 形状校验（非法值在 validate 即拦下，不等 build）
         try:
-            normalize_source_rights(pkg, pkg.get("id", ""))
+            rights = normalize_source_rights(pkg, pkg.get("id", ""))
+            adapter_statuses[sid] = rights["status"]
         except ValueError as exc:
             errors.append(f"{prefix}: rights 非法：{exc}")
         if ptype == "rule":
@@ -615,6 +699,12 @@ def cmd_validate(root: Path) -> int:
                     ):
                         errors.append(f"{prefix}: endpoint priority 须为 ≥1 的整数")
         print(f"validate OK: {prefix} ({ptype})")
+    # ADR-009：源认领登记与 rights.status 交叉校验（认领的源不得是 unmaintained）
+    claim_errors = validate_claims(root, adapter_statuses)
+    errors.extend(claim_errors)
+    if not claim_errors:
+        claims = load_json(root / "claims.json").get("claims", [])
+        print(f"validate OK: claims.json（{len(claims)} 条认领）")
     if errors:
         for e in errors:
             print(f"错误：{e}", file=sys.stderr)

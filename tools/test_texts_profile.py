@@ -147,6 +147,7 @@ def test_manifest_instance_entry_has_no_instance_id():
     assert "instance_id" not in entry
     assert set(entry) == {
         "type", "authority", "label", "endpoints", "tags", "default_enabled",
+        "rights",  # D6：源级 rights（license/provenance/status）进 manifest
     }
     assert entry["authority"] == "texts.ott-source-hub"
     assert [e["priority"] for e in entry["endpoints"]] == [1, 2, 3]

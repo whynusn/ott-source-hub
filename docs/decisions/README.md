@@ -1,4 +1,4 @@
-<!-- 状态: active | 最后验证: 2026-11-14 -->
+<!-- 状态: active | 最后验证: 2026-11-24 -->
 # 架构决策记录（ott-source-hub）
 
 > 联邦注册表 / 背书 / L1 文本投稿 / L2 脚手架 / 治理法律收口（D1–D6）
@@ -18,3 +18,4 @@
 | 006 | [D5-part1 L2 脚手架页（表单 → adapter 包 → 一键开 PR）](./006-d5-part1-scaffold-page-l2.md) | 2026-11-13 | accepted |
 | 007 | [D5-part2 L2 脚手架页收口（真实投稿演练 + 首个脚手架源入库）](./007-d5-part2-scaffold-rehearsal.md) | 2026-11-13 | accepted |
 | 008 | [D6-part1 源级 rights 扩展 + 治理法律收口（hub 侧）](./008-d6-part1-rights-governance.md) | 2026-11-13 | accepted |
+| 009 | [L0 Issue 模板 + 源认领登记 + rights.status unmaintained](./009-l0-issue-templates-claims.md) | 2026-11-24 | accepted |

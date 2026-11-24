@@ -1,0 +1,66 @@
+name: "\U0001F4D6 想要一份文本"
+description: "L0 建议：想要某份文本进社区文本库（零 git，填空就行）"
+title: "[文本想要] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        维护者收到后会核对许可与来源：只有许可白名单（CC0 / 公有领域 / CC-BY / CC-BY-SA / 作者原创声明）内的文本才能入库；歌词、连载小说、教材、考试真题、未授权转载的现代作品一律不收。核对通过后，维护者或社区成员会把文本投稿进来。
+  - type: input
+    id: title
+    attributes:
+      label: "文本标题"
+      description: "想要的文本叫什么？"
+      placeholder: "例如：静夜思"
+    validations:
+      required: true
+  - type: input
+    id: author
+    attributes:
+      label: "作者"
+      description: "不知道作者就写“不详”。"
+      placeholder: "例如：李白"
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: "来源"
+      description: "从哪里能找到这份文本？书名、链接或出处都可以，越具体核对越快。"
+      placeholder: "例如：《李白集》；或 https://example.org/poem"
+    validations:
+      required: true
+  - type: dropdown
+    id: license
+    attributes:
+      label: "许可状态"
+      description: "这份文本的许可是什么？不确定就选“未知（需要核实）”，维护者会去核实。"
+      options:
+        - "CC0"
+        - "公有领域"
+        - "CC-BY"
+        - "CC-BY-SA"
+        - "作者原创声明"
+        - "未知（需要核实）"
+    validations:
+      required: true
+  - type: textarea
+    id: excerpt
+    attributes:
+      label: "开头几行（可选）"
+      description: "贴几行开头，帮助大家确认找的是同一份文本。"
+      placeholder: "床前明月光，疑是地上霜。"
+  - type: textarea
+    id: why
+    attributes:
+      label: "为什么想要（可选）"
+      description: "这份文本适合打字练习的理由，或你打算怎么用它。"
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: "确认"
+      options:
+        - label: "我按所知如实填写了许可状态；如果需要授权证明，我会配合提供。"
+          required: true
+        - label: "我知道只有许可白名单内的文本才能入库，维护者核对后可能拒绝。"
+          required: true

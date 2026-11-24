@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "投稿指南（L1 文本 / L2 规则）"
+    url: "https://github.com/whynusn/ott-source-hub/blob/main/docs/adding-a-source.md"
+    about: "已经有文本或规则源，直接按指南提 PR，不用开 Issue。"
+  - name: "治理与除名规则"
+    url: "https://github.com/whynusn/ott-source-hub/blob/main/registry/GOVERNANCE.md"
+    about: "角色、lazy consensus、除名与恢复、源认领流程。"

@@ -1,0 +1,48 @@
+name: "\U0001F310 想要一个网站做源"
+description: "L0 建议：想要某个公开网站 / API 变成文本源（零 git，填空就行）"
+title: "[做源想要] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        维护者收到后会先看上游 ToS：明确禁止抓取的上游不做；状态未知的先进灰名单。核对通过后，社区成员可以用 L2 脚手架页把这个网站变成 adapter 包提 PR。
+  - type: input
+    id: name
+    attributes:
+      label: "网站名称"
+      description: "这个网站叫什么？"
+      placeholder: "例如：一言"
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: "网站 / API 地址"
+      description: "首页或 API 地址。公开接口优先；需要登录的接口请在备注里说明。"
+      placeholder: "https://v1.hitokoto.cn/"
+    validations:
+      required: true
+  - type: textarea
+    id: content
+    attributes:
+      label: "能取到什么内容"
+      description: "这个网站提供什么文本？每次取一条还是一批？大概是什么字段？"
+      placeholder: "例如：每次取一条中文句子，字段是 hitokoto；还有出处 from。"
+    validations:
+      required: true
+  - type: dropdown
+    id: tos
+    attributes:
+      label: "上游 ToS 状态"
+      description: "这个网站允许被这样用吗？不确定就选“未知”，维护者会去核实。"
+      options:
+        - "允许"
+        - "未知"
+        - "明确禁止"
+    validations:
+      required: true
+  - type: textarea
+    id: note
+    attributes:
+      label: "备注（可选）"
+      description: "频率限制、需要 key、返回格式特殊之类，知道什么写什么。"
