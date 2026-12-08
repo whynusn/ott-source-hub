@@ -53,11 +53,16 @@ jobs:
           import jsonschema
 
           # 权威 schema 来自 open-typing-texts 协议仓。
-          # 固定到 tag 而非 main：保证 CI 可复现、schema 变更须经本仓 review 才生效
-          #（供应链安全）。升级 schema 时把 TAG 换成新 tag 并提交本文件即可。
-          TAG = "v1.2.0-rc1"
-          schema_url = f"https://raw.githubusercontent.com/whynusn/open-typing-texts/{TAG}/schemas/ott-repo.schema.json"
-          rule_v2_url = f"https://raw.githubusercontent.com/whynusn/open-typing-texts/{TAG}/schemas/ott-rule-v2.schema.json"
+          # 固定到不可变 commit 而非分支/tag 名：保证 CI 可复现、schema
+          # 变更须经本仓 review 才生效（供应链安全）。旧钉 v1.2.0-rc1
+          # 已落后于 manifest（源级 rights/source_id、ipfs_cid 等新字段
+          # 被旧 schema 的 additionalProperties 拒绝，PR #2 schema job
+          # 红，ADR-012）；新 schema 在 dev/spec-sdk-split 的 spec/schemas/
+          # 下、尚未打 tag，故钉该分支 head commit。升级 schema 时把
+          # REF 换成新 commit（或新 tag）并提交本文件即可。
+          REF = "52f9bb3858934709de360f500dbb2739fc2ae677"
+          schema_url = f"https://raw.githubusercontent.com/whynusn/open-typing-texts/{REF}/spec/schemas/ott-repo.schema.json"
+          rule_v2_url = f"https://raw.githubusercontent.com/whynusn/open-typing-texts/{REF}/spec/schemas/ott-rule-v2.schema.json"
 
           with open("ott-repo.json", encoding="utf-8") as f:
               manifest = json.load(f)
