@@ -1,4 +1,4 @@
-name: Manifest Validate
+name: CI
 
 on:
   pull_request:
@@ -6,7 +6,33 @@ on:
     branches: [main]
 
 jobs:
-  validate:
+  hub-checks:
+    # 仓库自洽检查：零依赖、离线，仅用 tools/hub.py（Python 标准库）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate adapter packages
+        run: python tools/hub.py validate
+
+      - name: Check L1 text submissions
+        run: python tools/hub.py texts
+
+      - name: Manifest is fresh (built from packages, not hand-edited)
+        run: python tools/hub.py build --check
+
+      - name: Verify manifest signature + script checksums
+        run: python tools/hub.py verify
+
+      - name: Replay script fixtures
+        run: python tools/hub.py fixtures
+
+  schema:
+    # 协议一致性检查：manifest 过 open-typing-texts 权威 schema
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -1,0 +1,18 @@
+{
+  "id": "jisubei",
+  "type": "rule",
+  "label": "极速杯（赛文 API）",
+  "rule": "code/rule.json",
+  "tags": [
+    "typing",
+    "jisubei",
+    "chinese",
+    "daily"
+  ],
+  "default_enabled": true,
+  "rights": {
+    "license": "unknown",
+    "provenance": "极速杯赛文 API（jsxiaoshi.com）；比赛文本版权归上游所有，上游未声明许可",
+    "status": "active"
+  }
+}
