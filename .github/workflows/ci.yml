@@ -8,13 +8,21 @@ on:
 jobs:
   hub-checks:
     # 仓库自洽检查：零依赖、离线，仅用 tools/hub.py（Python 标准库）
-    runs-on: ubuntu-latest
+    # runner 钉版：latest 浮动会让 OS/工具链静默漂移（ADR-013）
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      # actions 钉 commit SHA + semver 注释，升级走 Dependabot PR（ADR-013）
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # 不把 GITHUB_TOKEN 写进 .git/config，后续步骤与第三方包读不到
+          persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.12'
+
+      - name: CI workflow integrity guard (ADR-013)
+        run: python -m unittest discover -s tools -p 'test_ci_workflow.py' -v
 
       - name: Validate adapter packages
         run: python tools/hub.py validate
@@ -33,16 +41,22 @@ jobs:
 
   schema:
     # 协议一致性检查：manifest 过 open-typing-texts 权威 schema
-    runs-on: ubuntu-latest
+    # runner 钉版：latest 浮动会让 OS/工具链静默漂移（ADR-013）
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      # actions 钉 commit SHA + semver 注释，升级走 Dependabot PR（ADR-013）
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # 不把 GITHUB_TOKEN 写进 .git/config，后续步骤与第三方包读不到
+          persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.12'
 
       - name: Install validation deps
-        run: pip install jsonschema
+        # 钉版：未钉版 pip 安装随上游漂移，校验口径与本地基线脱钩（ADR-013）
+        run: pip install jsonschema==4.26.0
 
       - name: Validate ott-repo.json against OTT Repo schema
         run: |

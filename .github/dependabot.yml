@@ -1,0 +1,9 @@
+# actions 已钉 commit SHA（ADR-013）；升级通道是 Dependabot 开 PR
+# 改 SHA+semver 注释、人工审过再合，不走浮动 tag 静默漂移。
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5

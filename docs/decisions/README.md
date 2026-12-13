@@ -22,3 +22,4 @@
 | 010 | [IPFS 作为第四镜像通道（注册表侧：可选 ipfs_cid）](./010-ipfs-fourth-mirror-channel.md) | 2026-11-24 | accepted |
 | 011 | [认领中间态进注册表（claims 发布 + unmaintained 共存）](./011-claims-in-registry.md) | 2026-11-24 | accepted |
 | 012 | [schema CI 钉 commit——旧 tag schema 落后于 manifest](./012-schema-pin-commit.md) | 2026-12-09 | accepted |
+| 013 | [CI 完整性——actions/runner/pip 钉版 + 凭据不落盘](./013-ci-integrity.md) | 2026-12-13 | accepted |
