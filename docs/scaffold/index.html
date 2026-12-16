@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>新源脚手架 · OTT Source Hub</title>
+<style>
+  :root { color-scheme: light; }
+  body { font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+         max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; line-height: 1.6; color: #1a1a1a; }
+  h1 { font-size: 1.5em; margin-bottom: 0.2em; }
+  h2 { font-size: 1.15em; margin-top: 2em; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+  .sub { color: #555; margin-top: 0; }
+  .note { background: #f2f7ff; border-left: 4px solid #4a90d9; padding: 10px 14px; }
+  .warn { background: #fff7e6; border-left: 4px solid #d9a441; padding: 10px 14px; }
+  label { display: block; font-weight: 600; margin-top: 14px; }
+  label .hint { font-weight: 400; color: #555; font-size: 0.9em; }
+  input[type="text"], input[type="url"], textarea {
+    width: 100%; box-sizing: border-box; padding: 8px; margin-top: 4px;
+    border: 1px solid #bbb; border-radius: 6px; font-size: 1em; font-family: inherit; }
+  textarea { min-height: 64px; }
+  fieldset { border: 1px solid #ccc; border-radius: 6px; margin-top: 14px; }
+  fieldset legend { font-weight: 600; padding: 0 6px; }
+  fieldset label { display: inline-block; margin: 6px 12px 6px 0; font-weight: 400; }
+  button { padding: 8px 16px; margin: 8px 8px 0 0; border-radius: 6px; border: 1px solid #888;
+           background: #fff; cursor: pointer; font-size: 1em; }
+  button.primary { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  #errors, #warnings { margin-top: 12px; }
+  #errors li { color: #b00020; }
+  #warnings li { color: #7a5200; }
+  .filecard { border: 1px solid #ccc; border-radius: 8px; padding: 12px; margin-top: 12px; }
+  .filecard h3 { margin: 0 0 6px; font-size: 1em; word-break: break-all; }
+  pre { background: #f6f6f6; padding: 10px; overflow: auto; max-height: 320px;
+        border-radius: 6px; font-size: 0.85em; white-space: pre-wrap; word-break: break-word; }
+  ol.steps li { margin-bottom: 10px; }
+  code { background: #f0f0f0; padding: 1px 5px; border-radius: 4px; font-size: 0.92em; }
+  .muted { color: #666; font-size: 0.9em; }
+</style>
+</head>
+<body>
+<h1>新源脚手架 <span class="muted">· 把一个公开 API 变成文本源</span></h1>
+<p class="sub">不用装 Python、不用懂 JSON Schema：填表单 → 本页在浏览器里生成合规的 adapter 包 → 一键开 PR。</p>
+
+<div class="note">
+  <strong>零服务器、零上传。</strong>本页是纯静态页：所有计算都在你的浏览器里完成，
+  你的 API 地址和表单内容不会发给任何服务器（“测试抓取”那一步是浏览器直接请求你填的 API，
+  与本站无关）。生成的三个文件与仓库 <code>tools/hub.py new-source</code> 的骨架同形，
+  提交后由 CI 复核（<code>validate</code> / <code>fixtures</code> / <code>build --check</code>）。
+</div>
+
+<h2>1 · 基本信息</h2>
+<label>源 id <span class="hint">—— 小写字母 / 数字 / 短横线，如 hitokoto、my-quotes；即目录名 <code>adapters/&lt;id&gt;/</code></span>
+  <input type="text" id="f-id" placeholder="my-quotes" autocomplete="off">
+</label>
+<label>源名称 <span class="hint">—— 展示用，如“一言（中文句子）”</span>
+  <input type="text" id="f-label" placeholder="我的名言源" autocomplete="off">
+</label>
+<label>标签 <span class="hint">—— 逗号或空格分隔，如 quote、chinese、daily</span>
+  <input type="text" id="f-tags" placeholder="quote, chinese" autocomplete="off">
+</label>
+<label>贡献者 <span class="hint">—— 可选，写进包 README 署名，如 GitHub 用户名</span>
+  <input type="text" id="f-contributor" placeholder="whynusn" autocomplete="off">
+</label>
+
+<h2>2 · API 与提取规则</h2>
+<p class="muted">只支持 <strong>GET、无凭据、返回 JSON</strong> 的公开 API。
+需要 POST、加密请求体或登录的接口走 L1.5 / L3 手工流程（见仓库 <code>docs/adding-a-source.md</code>）。</p>
+<label>API 地址 <span class="hint">—— 完整 URL，建议 https</span>
+  <input type="url" id="f-apiUrl" placeholder="https://v1.hitokoto.cn/?c=i" autocomplete="off">
+</label>
+<label>标题路径 <span class="hint">—— JSON 路径，如 <code>$.from</code>；API 直接返回字符串时填 <code>$</code></span>
+  <input type="text" id="f-titlePath" placeholder="$.from" autocomplete="off">
+</label>
+<label>正文路径 <span class="hint">—— JSON 路径，如 <code>$.hitokoto</code>；列表接口用 <code>$.items[*].title</code></span>
+  <input type="text" id="f-contentPath" placeholder="$.hitokoto" autocomplete="off">
+</label>
+<label><input type="checkbox" id="f-truncate" checked> 正文超过 2000 字时截断 <span class="hint">（建议勾选）</span></label>
+<p class="muted">路径写法与客户端引擎一致：<code>$.a.b</code>、<code>$[0]</code>、<code>$.items[*].title</code>。
+注意两个引擎口径：<code>$.items[0]</code> 这种写法查不到（返回空串），请改用 <code>$.items[*].title</code>；
+<code>$[0].title</code> 这种写法里 <code>.title</code> 会被引擎静默丢弃（只取第 0 个元素整体），顶层列表请只填 <code>$[0]</code>。</p>
+
+<h2>3 · 上游许可（ToS 状态）</h2>
+<fieldset>
+  <legend>上游 API 的使用条款是否允许此类使用？</legend>
+  <label><input type="radio" name="tos" value="allowed"> 允许</label>
+  <label><input type="radio" name="tos" value="unknown" checked> 未知</label>
+  <label><input type="radio" name="tos" value="forbidden"> 明确禁止</label>
+</fieldset>
+<label>补充说明 <span class="hint">—— 可选，如上游文档链接、你确认条款的过程</span>
+  <textarea id="f-tosNote" placeholder="如：上游文档 https://example.com/docs 说明接口可自由调用"></textarea>
+</label>
+<div class="warn">状态为“未知”或“明确禁止”的源不会默认启用（进灰名单），由维护者复核后决定是否收录。
+本包只描述“去哪里取、取哪个字段”，不复制、不存储上游正文。</div>
+
+<h2>4 · 测试抓取（可选，但强烈建议）</h2>
+<p class="muted">浏览器直接请求你填的 API，实时验证两条路径能否取到值。
+部分 API 不允许浏览器跨域请求（CORS），那时会报跨域错误——不影响生成包，
+你仍可用下面“生成文件”里的内容自行核对，或换一个允许跨域的接口。</p>
+<button id="btn-fetch" type="button">测试抓取并预览提取结果</button>
+<pre id="fetch-result" hidden></pre>
+
+<h2>5 · 生成文件</h2>
+<button id="btn-generate" type="button" class="primary">校验并生成 adapter 包</button>
+<ul id="errors"></ul>
+<ul id="warnings"></ul>
+<div id="files"></div>
+
+<h2>6 · 一键开 PR</h2>
+<div id="pr-steps">
+  <p class="muted">先点第 5 步生成文件，通过校验后这里会出现三个“在 GitHub 上创建文件”的链接。
+  每个链接打开后内容已预填，点 <strong>Commit changes → Propose changes</strong> 即可；
+  三个文件都提交后，按提示创建 PR，并把下面的 PR 描述粘贴进去。</p>
+</div>
+<label>PR 描述模板 <span class="hint">—— 生成后点复制，粘贴进 PR 正文</span>
+  <textarea id="pr-body" readonly placeholder="生成文件后这里会出现 PR 描述模板"></textarea>
+</label>
+<button id="btn-copy-pr" type="button">复制 PR 描述</button>
+<p class="muted">说明：<code>ott-repo.json</code> 是构建产物、不要手改；PR 里只需这三个包文件。
+维护者合并前会把源 id 加入 <code>hub.config.json</code> 的 <code>source_order</code> 并重新构建签名——
+这一步写在 PR 描述模板里，你不用管。</p>
+
+<script src="scaffold.js"></script>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const S = window.OttScaffold;
+
+  function readForm() {
+    const tos = document.querySelector('input[name="tos"]:checked');
+    return {
+      id: $("f-id").value,
+      label: $("f-label").value,
+      tags: $("f-tags").value,
+      contributor: $("f-contributor").value,
+      apiUrl: $("f-apiUrl").value,
+      titlePath: $("f-titlePath").value,
+      contentPath: $("f-contentPath").value,
+      truncate: $("f-truncate").checked,
+      tosStatus: tos ? tos.value : "",
+      tosNote: $("f-tosNote").value,
+    };
+  }
+
+  function showValidation(result) {
+    $("errors").innerHTML = result.errors.map((e) => "<li>" + escapeHtml(e) + "</li>").join("");
+    $("warnings").innerHTML = result.warnings.map((w) => "<li>" + escapeHtml(w) + "</li>").join("");
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[c]));
+  }
+
+  function download(filename, content) {
+    const blob = new Blob([content], { type: "application/json;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename.split("/").pop();
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  async function copyText(text, btn) {
+    try {
+      await navigator.clipboard.writeText(text);
+      const old = btn.textContent;
+      btn.textContent = "已复制";
+      setTimeout(() => { btn.textContent = old; }, 1500);
+    } catch (e) {
+      window.prompt("复制失败，请手动选中复制：", text);
+    }
+  }
+
+  $("btn-fetch").addEventListener("click", async () => {
+    const form = readForm();
+    const box = $("fetch-result");
+    box.hidden = false;
+    const url = (form.apiUrl || "").trim();
+    if (!url) {
+      box.textContent = "请先填 API 地址。";
+      return;
+    }
+    box.textContent = "请求中：" + url + " …";
+    try {
+      const resp = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!resp.ok) {
+        box.textContent = "API 返回 HTTP " + resp.status + "：请确认地址无误、接口公开可访问。";
+        return;
+      }
+      const data = await resp.json();
+      const preview = S.previewExtraction(data, form);
+      const raw = JSON.stringify(data, null, 2);
+      box.textContent =
+        "提取预览（与客户端引擎同语义）：\n标题：" + (preview.title || "（空：路径取不到值）") +
+        "\n正文：" + (preview.content || "（空：路径取不到值）") +
+        "\n\n原始响应（截断至 4000 字符）：\n" + raw.slice(0, 4000);
+    } catch (e) {
+      box.textContent =
+        "请求失败：" + e.message +
+        "\n常见原因：该 API 不允许浏览器跨域请求（CORS）。这不影响生成包——" +
+        "你仍可按第 5 步生成文件，或换一个允许跨域的接口再试。";
+    }
+  });
+
+  $("btn-generate").addEventListener("click", () => {
+    const form = readForm();
+    const result = S.validateForm(form);
+    showValidation(result);
+    if (result.errors.length) {
+      $("files").innerHTML = "";
+      $("pr-steps").innerHTML = "<p class=\"muted\">请先修正上面的错误，再重新生成。</p>";
+      $("pr-body").value = "";
+      return;
+    }
+    const files = S.buildAdapterPackage(form);
+    const container = $("files");
+    container.innerHTML = "";
+    const steps = [];
+    let n = 0;
+    for (const [relPath, content] of Object.entries(files)) {
+      n += 1;
+      const pr = S.buildPrUrl(relPath, content);
+      steps.push(
+        "<li>创建 <code>" + escapeHtml(relPath) + "</code>：" +
+        (pr.tooLong
+          ? "内容过长，链接放不下——请用下面“下载”按钮保存文件后手动上传。"
+          : " <a href=\"" + escapeHtml(pr.url) + "\" target=\"_blank\" rel=\"noopener\">在 GitHub 上创建此文件 ↗</a>") +
+        "</li>"
+      );
+      const card = document.createElement("div");
+      card.className = "filecard";
+      const h = document.createElement("h3");
+      h.textContent = n + ". " + relPath;
+      const pre = document.createElement("pre");
+      pre.textContent = content;
+      const dl = document.createElement("button");
+      dl.type = "button";
+      dl.textContent = "下载";
+      dl.addEventListener("click", () => download(relPath, content));
+      const cp = document.createElement("button");
+      cp.type = "button";
+      cp.textContent = "复制内容";
+      cp.addEventListener("click", () => copyText(content, cp));
+      card.append(h, pre, dl, cp);
+      container.appendChild(card);
+    }
+    steps.push(
+      "<li>三个文件都提交后，点 GitHub 页面提示的 <strong>Compare &amp; pull request</strong>，" +
+      "把下面的 PR 描述粘贴进去，提交 PR 即可。CI 会自动复核（validate / build --check）。</li>"
+    );
+    $("pr-steps").innerHTML = "<ol class=\"steps\">" + steps.join("") + "</ol>";
+    $("pr-body").value = S.buildPrBody(form);
+  });
+
+  $("btn-copy-pr").addEventListener("click", (ev) => {
+    if (!$("pr-body").value) {
+      window.alert("请先点第 5 步生成文件，PR 描述模板才会出现。");
+      return;
+    }
+    copyText($("pr-body").value, ev.currentTarget);
+  });
+})();
+</script>
+</body>
+</html>

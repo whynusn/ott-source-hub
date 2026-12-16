@@ -1,0 +1,57 @@
+name: "\U0001F6A9 举报 / 下架举证"
+description: "举报恶意 hub、侵权内容或失效源：附证据，维护者核实后除名或下架"
+title: "[举报] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        除名只改索引、不删对方仓库；下架只改源状态、不删历史记录。维护者核实后会在 Issue 里公示处理结果。紧急安全事件（恶意脚本、投毒）维护者可先行除名，事后 7 天内公示理由。
+  - type: dropdown
+    id: target-type
+    attributes:
+      label: "举报对象"
+      options:
+        - "某个 hub（注册表里的 hub）"
+        - "某个源（本仓 adapters/ 里的源）"
+        - "某篇静态文本（本仓 texts/ 里的文本）"
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: "目标"
+      description: "被举报的 hub repo_id、源 id 或文本标题。"
+      placeholder: "例如：io.github.whynusn.ott-source-hub / hitokoto / 静夜思"
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: "证据"
+      description: "发生了什么？附上可核查的链接、截图描述或复现步骤。没有证据的举报无法处理。"
+      placeholder: "例如：该源返回的脚本在沙箱外写文件，复现步骤……；侵权原文链接……"
+    validations:
+      required: true
+  - type: dropdown
+    id: action
+    attributes:
+      label: "期望处理"
+      options:
+        - "下架（taken-down）"
+        - "标记权利争议（disputed）"
+        - "标记无人维护（unmaintained）"
+        - "其他（见补充说明）"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: "补充说明（可选）"
+      description: "其他需要维护者知道的情况。"
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: "确认"
+      options:
+        - label: "我确认以上所述属实，并附上了可核查的证据。"
+          required: true

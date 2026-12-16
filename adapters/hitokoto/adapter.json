@@ -1,0 +1,17 @@
+{
+  "id": "hitokoto",
+  "type": "rule",
+  "label": "一言（中文句子）",
+  "rule": "code/rule.json",
+  "tags": [
+    "quote",
+    "chinese",
+    "dynamic"
+  ],
+  "default_enabled": true,
+  "rights": {
+    "license": "unknown",
+    "provenance": "一言 API（v1.hitokoto.cn）；句子由用户投稿，版权归原作者，上游未声明许可",
+    "status": "active"
+  }
+}

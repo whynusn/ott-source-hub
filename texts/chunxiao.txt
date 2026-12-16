@@ -1,0 +1,10 @@
+---
+title: 春晓
+author: 孟浩然
+source: 《孟浩然集》；作者逝世逾 1200 年，公有领域
+license: public-domain
+language: zh
+tags: 唐诗, 古典, 短诗
+---
+春眠不觉晓，处处闻啼鸟。
+夜来风雨声，花落知多少。

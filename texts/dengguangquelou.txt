@@ -1,0 +1,10 @@
+---
+title: 登鹳雀楼
+author: 王之涣
+source: 《王之涣集》；作者逝世逾 1200 年，公有领域
+license: public-domain
+language: zh
+tags: 唐诗, 古典, 短诗
+---
+白日依山尽，黄河入海流。
+欲穷千里目，更上一层楼。

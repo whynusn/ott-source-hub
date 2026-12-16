@@ -1,0 +1,17 @@
+{
+  "protocol": "ott",
+  "version": "1.0",
+  "profiles": [
+    "static"
+  ],
+  "adapter_version": "1.0.0",
+  "authority_id": "texts.ott-source-hub",
+  "repo_url": "https://github.com/whynusn/ott-source-hub",
+  "features": {
+    "entry_summary": true,
+    "inline_content": true,
+    "segmented_content": true,
+    "search": false,
+    "static_fallback": false
+  }
+}

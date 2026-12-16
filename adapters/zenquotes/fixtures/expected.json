@@ -1,10 +1,15 @@
-{
-  "title": "Chinese Proverb — 英文名言",
-  "content": "Better the cottage where one is merry than the palace where one weeps.",
-  "metadata": {
-    "source_url": "https://zenquotes.io/api/random",
-    "category": "quotes",
-    "tags": ["quotes", "english"],
-    "description": "Chinese Proverb：Better the cottage where one is merry than the palace where one weeps."
+[
+  {
+    "title": "Chinese Proverb — 英文名言",
+    "content": "Better the cottage where one is merry than the palace where one weeps.",
+    "metadata": {
+      "source_url": "https://zenquotes.io/api/random",
+      "category": "quotes",
+      "tags": [
+        "quotes",
+        "english"
+      ],
+      "description": "Chinese Proverb：Better the cottage where one is merry than the palace where one weeps."
+    }
   }
-}
+]

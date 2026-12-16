@@ -1,0 +1,48 @@
+# NOTICE
+
+OTT Source Hub（`ott-source-hub`）——去中心化 OTT 文本源仓库。
+
+## 本仓库的许可
+
+本仓库自身的代码、文档与配置文件（`tools/`、`docs/`、各 adapter 包的
+`adapter.json` / `rule.json` / `script.py` 除外见下）采用
+**CC-BY-SA-4.0**（见根目录 `LICENSE`）。
+
+## 各源的权利（以 manifest 为准）
+
+每个源在 `ott-repo.json` 里都带源级 `rights` 字段
+（`license` / `provenance` / `status`，见协议仓
+`repo-manifest-spec.md` 的 Source-level rights 一节）：
+
+| 源 | license | provenance |
+|:---|:---|:---|
+| 一言（hitokoto） | unknown | 一言 API；句子版权归原作者，上游未声明许可 |
+| 极速杯（jisubei） | unknown | 极速杯赛文 API；比赛文本版权归上游所有，上游未声明许可 |
+| 今日诗词（jinrishici） | unknown | 今日诗词 API；古诗词版权归原作者，上游未声明许可 |
+| 英文名言（zenquotes） | unknown | ZenQuotes API；名言版权归原作者，上游未声明许可 |
+| 英文笑话（jokeapi） | unknown | JokeAPI；笑话版权归原作者，上游未声明许可 |
+| 社区文本库（texts-library） | mixed | 本仓 `texts/`；每篇正文见 front-matter `license` |
+
+`unknown` 是诚实的标注：表示该源内容的许可状态尚未确立，不是“可自由使用”。
+规则源 / 桥接源 / 脚本源只分发“去哪里取、取哪个字段”的描述，**不复制、
+不存储上游正文**——规则不等于内容（见设计文档 §5.1）。
+
+## 社区文本库（`texts/`）的许可
+
+`texts/` 托管的每篇正文以 front-matter 的 `license` 为准，只收许可白名单
+（CC0 / 公有领域 / CC-BY / CC-BY-SA / 作者原创声明），缺 `license` /
+`source` 的投稿 CI 直接拒绝。拒绝清单与合规扫描词表见
+`texts/deny-list.txt` 与 `texts/compliance-words.txt`（公开维护）。
+
+## 下架与争议
+
+权利人或用户发现侵权、违规内容或权利信息错误时，按 `TAKEDOWN.md`
+提 Issue（标题前缀 `[takedown]`）；源可被标 `disputed` /
+`taken-down`（客户端同步后停用该源，下架记录保留审计），hub 级除名
+走 `registry/TAKEDOWN.md`。注册表治理见 `registry/GOVERNANCE.md`。
+
+## 隐私
+
+本仓库不收集任何用户数据：客户端直连上游或静态托管，本仓没有任何
+访问日志或用户行为记录。脚本源（L3）只在签名验证通过的仓库里执行，
+且只访问其 `permissions.network` 声明过的域名。

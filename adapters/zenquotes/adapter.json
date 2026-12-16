@@ -1,0 +1,24 @@
+{
+  "id": "zenquotes",
+  "type": "script",
+  "label": "英文名言（zenquotes）",
+  "script": "code/script.py",
+  "script_url": "https://raw.githubusercontent.com/whynusn/ott-source-hub/main/adapters/zenquotes/code/script.py",
+  "permissions": {
+    "network": [
+      "zenquotes.io"
+    ]
+  },
+  "rights": {
+    "min_api_level": 2,
+    "license": "unknown",
+    "provenance": "ZenQuotes API（zenquotes.io）；名言版权归原作者，上游未声明许可",
+    "status": "active"
+  },
+  "tags": [
+    "quotes",
+    "english",
+    "dynamic"
+  ],
+  "default_enabled": true
+}

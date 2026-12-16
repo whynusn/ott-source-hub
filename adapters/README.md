@@ -12,23 +12,24 @@
 
 ```
 <source-id>/
-├── adapter.json       ← 清单：元数据 + 权限 + rights + 签名（必选）
+├── adapter.json       ← 包清单：元数据 + 权限 + rights（必选；签名在仓库 manifest 层统一进行，包本身不单独签）
 ├── code/
-│   └── script.py      ← L3 脚本：fetch_entries() 入口（仅 ott-script 需要）
-├── fixtures/          ← mock 数据 + 期望输出（推荐）
+│   ├── rule.json      ← 规则本体（仅 rule 类型）
+│   └── script.py      ← L3 脚本：fetch_entries() 入口（仅 script 需要）
+├── fixtures/          ← mock 数据 + 期望输出（推荐；script 必选）
 │   ├── responses/
-│   └── expected.json
+│   └── expected.json  ← 必须是列表，与 fetch_entries() 返回值同形
 └── README.md          ← 来源说明、抓取许可、权限声明（推荐）
 ```
 
 ## 适配器类型与必选字段
 
-| 类型 | `adapter.json.type` | 必选文件 | 需要签名 |
+| 类型 | `adapter.json.type` | 必选文件 | 说明 |
 |:---|:---|:---|:---|
-| `rule` (L1/L1.5) | `"rule"` | `code/rule.json` | ❌ |
-| `script` (L3) | `"script"` | `code/script.py` | ✅ |
-| `instance` (L0) | `"instance"` | 端点内联在 adapter.json | ❌ |
+| `rule` (L1/L1.5) | `"rule"` | `code/rule.json` | 声明式规则；L1.5 在 rule 内含 `steps` |
+| `bridge` (L2) | `"bridge"` | —（字段内联 adapter.json） | 实时 API 桥接：`bridge_kind` + `endpoint` |
+| `script` (L3) | `"script"` | `code/script.py` + fixtures | 执行门槛是**仓库 manifest 签名** verified，非包单独签名 |
+| `instance` (L0) | `"instance"` | 端点内联在 adapter.json | 指向已有 OTT Core 部署 |
 
-## 如何添加新适配器
-
-详见 [docs/adding-a-source.md](../docs/adding-a-source.md)。
+> `ott-repo.json` 由 `tools/hub.py build` 从本目录各包聚合生成，是构建产物，勿手改。
+> 添加新源的完整流程见 [docs/adding-a-source.md](../docs/adding-a-source.md)。

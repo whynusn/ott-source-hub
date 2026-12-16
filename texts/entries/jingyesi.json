@@ -1,0 +1,21 @@
+{
+  "entry_id": "jingyesi",
+  "source_key": "texts",
+  "title": "静夜思",
+  "preview": "床前明月光，疑是地上霜。 举头望明月，低头思故乡。",
+  "char_count": 25,
+  "content_mode": "inline",
+  "current_revision_id": "ree11e4635f05",
+  "tags": [
+    "唐诗",
+    "古典",
+    "短诗"
+  ],
+  "author": "李白",
+  "license": "public-domain",
+  "source": "《李白集》；作者逝世逾 1200 年，公有领域",
+  "language": "zh",
+  "revision_id": "ree11e4635f05",
+  "content_hash": "sha256:ee11e4635f05e17aa1ef7b7c35b7346e969fc7a0e8a6b3fcd2dd44f84d33e53b",
+  "content": "床前明月光，疑是地上霜。\n举头望明月，低头思故乡。"
+}

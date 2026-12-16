@@ -1,0 +1,19 @@
+{
+  "id": "jinrishici",
+  "type": "bridge",
+  "label": "今日诗词（古诗）",
+  "bridge_kind": "generic-http",
+  "endpoint": "https://v1.jinrishici.com/all.json",
+  "requires_credentials": false,
+  "tags": [
+    "poetry",
+    "chinese",
+    "dynamic"
+  ],
+  "default_enabled": true,
+  "rights": {
+    "license": "unknown",
+    "provenance": "今日诗词 API（v1.jinrishici.com）；古诗词版权归原作者，上游未声明许可",
+    "status": "active"
+  }
+}
